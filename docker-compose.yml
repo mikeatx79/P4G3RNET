@@ -1,0 +1,26 @@
+services:
+  bbs:
+    build: .
+    image: pager-bbs:latest
+    restart: unless-stopped          # survive crashes + reboot; honor manual stop
+    ports:
+      - "2323:2323"                  # telnet
+      - "2222:2222"                  # ssh
+    volumes:
+      - ./data:/data                 # sqlite db + ssh host key (persistent)
+    ulimits:                         # raise the fd ceiling for many connections
+      nofile:
+        soft: 1048576
+        hard: 1048576
+    read_only: true                  # hardening: read-only root fs (/data is rw)
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

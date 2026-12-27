@@ -1,0 +1,77 @@
+# Security policy
+
+Pager BBS is an internet-facing, multi-user text server. This is how it's built
+to be safe, what to watch, and how to report problems.
+
+## Reporting a vulnerability
+
+Please **do not** open a public issue for a security bug. Contact the board's
+sysop / maintainer privately first. Include steps to reproduce and impact. We'll
+confirm, fix, and credit you if you'd like.
+
+## Threat model
+
+The server faces the open internet and untrusted, possibly hostile users, and it
+lets users share payloads (code) and post text other users see. Assume every
+connected user and every remote board (once federation exists) is adversarial.
+
+## What's protected
+
+- **No code execution from the network.** The server never runs user content.
+  Shared payloads are stored and displayed as text only; nothing is executed
+  server-side. All SQL is parameterized (no injection). No `eval`/`exec`/shell.
+- **Passwords** are hashed with `scrypt` (memory-hard), hashed off the event
+  loop, and are at least 8 characters. They are entered over telnet only.
+- **SSH is public-key only, and only accepts keys already registered to an
+  account.** Returning `True` for a registered key makes `asyncssh` demand and
+  verify the client's signature (proof of private-key possession) before the
+  session starts — so an attacker who merely *offers* someone's public key (a
+  public value) cannot impersonate them. There is no SSH password or
+  keyboard-interactive path. A separate pre-auth per-IP counter bounds SSH
+  handshake floods before any session exists.
+- **Brute force** is rate-limited: per-IP concurrent-connection caps plus a
+  sliding-window failed-login limiter with a temporary block
+  (`[security]` in config), enforced across reconnects for both telnet and SSH.
+- **Spam / disk-fill** is rate-limited: a per-user sliding-window throttle caps
+  content writes (mail, board posts, payloads, one-liners, directory entries,
+  pages). One live session per account is enforced, closing a concurrent-login
+  race that could otherwise duplicate game turns or credits.
+- **Sysop can't be seized.** Set `[bbs] sysop_handle` to your handle before
+  going public and only that handle is granted sysop on registration; otherwise
+  the first registrant is sysop (local/dev convenience).
+- **Input-flood / DoS**: bounded read buffers, a capped per-session keystroke
+  queue (excess dropped), a bounded telnet subnegotiation buffer, idle-timeout
+  disconnects, and line-length limits.
+- **Terminal-escape injection** is prevented: the line editor accepts only
+  printable characters (no raw control/ESC or C1 bytes), and user-authored text
+  has BBS color codes stripped before it's shown to other users (including
+  taglines, board/mail bodies, payload metadata, and directory listings).
+- **Least privilege**: runs as a non-root user; the Docker image is read-only
+  root FS with all capabilities dropped and `no-new-privileges`. SSH grants no
+  port/X11/agent forwarding.
+- **Secrets** (the SQLite DB, the SSH host key, `config.toml`, `.env`) are
+  gitignored and never committed.
+
+## Important operator notes
+
+- **Payloads are user-submitted code.** The UI warns readers to review before
+  running. Never run a downloaded payload on a device you care about without
+  reading it. The server is safe because it never executes them; the risk is
+  entirely on the human who copies one to their Pager.
+- **SSH is key-only and registered-keys-only.** A new user can't reach a shell
+  by SSH at all until their key is registered — they register over telnet, then
+  add their public key in Account → SSH keys. After that, SSH verifies the key's
+  signature and auto-logs them in. The SSH-provided username is treated as
+  untrusted and sanitized before display (it's only a prefill hint).
+- **Run behind the two firewall layers on cloud VMs** (see
+  `docs/deployment.md`), keep the host SSH (port 22) key-only and separate from
+  the BBS ports, and enable `unattended-upgrades` + `fail2ban`.
+- **The Pager is a client, not a host** — run the server on a small VM/box, not
+  on the Pager.
+
+## Federation (when enabled)
+
+Cross-board data (shared payloads, message echoes, league packets) is **data,
+never commands**: it will be schema-validated, value-clamped, per-peer
+rate-limited, and signed by the origin board with pinned keys. See
+`docs/federation-design.md`. Sysops choose which peers to federate with.

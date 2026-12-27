@@ -1,0 +1,11 @@
+# Pager BBS runtime dependencies.
+#
+# The server runs with ZERO third-party packages over telnet (stdlib asyncio +
+# sqlite3 + tomllib). SSH support is optional and only needs asyncssh.
+#
+# Install everything:   pip install -r requirements.txt
+# Telnet-only / dev:    no install needed (Python 3.11+ stdlib is enough)
+
+# Optional: enables the encrypted SSH listener. If not installed, the server
+# still runs telnet and logs that SSH is disabled.
+asyncssh>=2.14 ; python_version >= "3.8"

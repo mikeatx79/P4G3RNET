@@ -1,0 +1,299 @@
+                            _     ___   ___   ___                             
+                           | |   / _ \ | _ \ | _ \                            
+                           | |__ | (_) ||   / |  _/                           
+                           |____|_\___/ |_|_\ |_|                             
+
+                                   Test BBS                                   
+                         Door games for your pocket.                          
+
+              Legend of the Red Pineapple, and other door games               
+
+Handle (or 'new' to register): neo
+No such user.
+Register 'neo' as a new operator? [Y/n] 
+Choose a password: ****
+Confirm password: ****
+Welcome aboard, neo!
+You are the first user — you are the SYSOP.
+Press any key to continue...
+Welcome, neo.
+Operators online: 1   Unread mail: 0
+The Wall of Sheep has 2 entries today. (N to read)
+There are 1 bulletins. (I to read)
+
+Press any key to continue...
+╔═ Test BBS ══════════════════════════════════════════════════════════════════
+║
+║  G) Games                play door games (L.O.R.P. & more)
+║  B) Message Boards       public forums
+║  C) Chat                 live teleconference
+║  N) News                 the Wall of Sheep (daily)
+║  I) Bulletins            sysop announcements
+║  M) Mail (0)             read & send messages
+║  W) Who's Online (1)     who is connected
+║  U) User List            directory & last callers
+║  P) Page                 send a live line to a user
+║  O) One-liners           the graffiti wall
+║  A) Account              settings, terminal, SSH keys
+║  Q) Quit                 log off
+║
+╚═════════════════════════════════════════════════════════════════════════════
+Command [neo]: ═══ BULLETINS ════════════════════════════════════════════════════════════════
+
+   1) Welcome to Test BBS!                         2026-09-13
+
+[#]read  [Q]uit  [A]dd (sysop): Welcome to Test BBS!   2026-09-13
+──────────────────────────────────────────────────────────────────────────────
+This is a door-game BBS for the Hak5 WiFi Pineapple Pager.
+Play L.O.R.P. (Legend of the Red Pineapple) and other games, leave
+messages on the boards, chat with whoever's online, and climb the
+leaderboard. Type your daily turns, come back tomorrow. 73!
+──────────────────────────────────────────────────────────────────────────────
+Press any key to continue...
+═══ BULLETINS ════════════════════════════════════════════════════════════════
+
+   1) Welcome to Test BBS!                         2026-09-13
+
+[#]read  [Q]uit  [A]dd (sysop): ╔═ Test BBS ══════════════════════════════════════════════════════════════════
+║
+║  G) Games                play door games (L.O.R.P. & more)
+║  B) Message Boards       public forums
+║  C) Chat                 live teleconference
+║  N) News                 the Wall of Sheep (daily)
+║  I) Bulletins            sysop announcements
+║  M) Mail (0)             read & send messages
+║  W) Who's Online (1)     who is connected
+║  U) User List            directory & last callers
+║  P) Page                 send a live line to a user
+║  O) One-liners           the graffiti wall
+║  A) Account              settings, terminal, SSH keys
+║  Q) Quit                 log off
+║
+╚═════════════════════════════════════════════════════════════════════════════
+Command [neo]: ═══ MESSAGE BOARDS ═══════════════════════════════════════════════════════════
+
+  1) General Chatter        Anything goes. (0)
+  2) Hak5 & Hacking         Payloads, wardriving, RF, gear. (0)
+  3) L.O.R.P. Strategy      Tips, brags, and trash talk. (0)
+  4) For Sale / Trade       Gear and gadgets. (0)
+  5) Feedback to Sysop      Requests, bugs, ideas. (0)
+
+Pick an area number, or Q to quit: ═══ General Chatter ═════════════════════════════════════════════════════════
+
+No messages yet. Be the first — press P.
+
+[#]read  [P]ost  [Q]uit: 
+Subject: hi
+Enter your message. End with a single '.' on a line:
+gm
+.
+Posted.
+Press any key to continue...
+═══ General Chatter ═════════════════════════════════════════════════════════
+
+   1) neo            hi
+
+[#]read  [P]ost  [Q]uit: Area: General Chatter
+From: neo   Date: 2026-09-13T19:54:48+00:00
+Subj: hi
+──────────────────────────────────────────────────────────────────────────────
+gm
+──────────────────────────────────────────────────────────────────────────────
+[R]eply  [Q]uit: ═══ General Chatter ═════════════════════════════════════════════════════════
+
+   1) neo            hi
+
+[#]read  [P]ost  [Q]uit: ═══ MESSAGE BOARDS ═══════════════════════════════════════════════════════════
+
+  1) General Chatter        Anything goes. (1)
+  2) Hak5 & Hacking         Payloads, wardriving, RF, gear. (0)
+  3) L.O.R.P. Strategy      Tips, brags, and trash talk. (0)
+  4) For Sale / Trade       Gear and gadgets. (0)
+  5) Feedback to Sysop      Requests, bugs, ideas. (0)
+
+Pick an area number, or Q to quit: ╔═ Test BBS ══════════════════════════════════════════════════════════════════
+║
+║  G) Games                play door games (L.O.R.P. & more)
+║  B) Message Boards       public forums
+║  C) Chat                 live teleconference
+║  N) News                 the Wall of Sheep (daily)
+║  I) Bulletins            sysop announcements
+║  M) Mail (0)             read & send messages
+║  W) Who's Online (1)     who is connected
+║  U) User List            directory & last callers
+║  P) Page                 send a live line to a user
+║  O) One-liners           the graffiti wall
+║  A) Account              settings, terminal, SSH keys
+║  Q) Quit                 log off
+║
+╚═════════════════════════════════════════════════════════════════════════════
+Command [neo]: ═══ GAMES ════════════════════════════════════════════════════════════════════
+
+  1) L.O.R.P.                   Legend of the Red Pineapple — turn-based RPG
+  2) Hangman                    guess the hacker word before the shell dies
+  3) CTF Coinflip               guess the bit, build a streak
+
+  Q) Back to main menu
+
+Select a game: Welcome to L.O.R.P. — Legend of the Red Pineapple
+
+You're a fresh operator on the Grid, out to take down
+THE RED PINEAPPLE — a legendary rogue botnet C2.
+
+Choose your class:
+  R) Red Team     raw payload — crit chance up
+  F) RF-Wizard    shields — take less damage
+  P) Phreak       thievery — steal creds, rob the Cold Wallet
+
+Class [R/F/P]: 
+You are now a Red Team. Good luck.
+Press any key to continue...
+╔═ THE CAMP ══════════════════════════════════════════════════════════════════
+║ neo L1 Red Team   INT 30/30  XP 0 (100 to rank)
+║ creds 100 hand / 0 bank   runs 15 pwns 3 0day 0
+╚═════════════════════════════════════════════════════════════════════════════
+  G) the Grid         go wardriving (fight)
+  D) the Dojo         beat your mentor to rank up
+  T) Gear Locker      buy attack tools
+  H) Hardening Bench  buy defense
+  B) Cold Wallet      bank your creds
+  R) Repair Bench     restore Integrity
+  K) Pwn              attack another operator
+  L) the Lounge       romance & rapport
+  J) DJ dB            gamble to double your bank
+  O) Modules          plug-in extras
+  S) Stats            your operator sheet
+  N) Wall of Sheep    news & leaderboard
+  Q) Quit             back to the BBS
+Command: ╔══ OPERATOR ══════════════════════════════════════════════════════════════════╗
+║ Handle    : neo                                                              ║
+║ Class     : Red Team  (skill 0/30)                                           ║
+║ Level     : 1   XP: 0                                                        ║
+║ Integrity : 30/30                                                            ║
+║ Payload   : 13  (base 5 + Rubber Ducky (USB))                                ║
+║ Hardening : 2  (base 0 + Duct-Tape Case)                                     ║
+║ Creds     : 100 hand / 0 bank                                                ║
+║ Zero-days : 0   Rapport: 0   Forks: 0                                        ║
+║ Partner   : (single)                                                         ║
+║ Boss kills: 0                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+Press any key to continue...
+╔═ THE CAMP ══════════════════════════════════════════════════════════════════
+║ neo L1 Red Team   INT 30/30  XP 0 (100 to rank)
+║ creds 100 hand / 0 bank   runs 15 pwns 3 0day 0
+╚═════════════════════════════════════════════════════════════════════════════
+  G) the Grid         go wardriving (fight)
+  D) the Dojo         beat your mentor to rank up
+  T) Gear Locker      buy attack tools
+  H) Hardening Bench  buy defense
+  B) Cold Wallet      bank your creds
+  R) Repair Bench     restore Integrity
+  K) Pwn              attack another operator
+  L) the Lounge       romance & rapport
+  J) DJ dB            gamble to double your bank
+  O) Modules          plug-in extras
+  S) Stats            your operator sheet
+  N) Wall of Sheep    news & leaderboard
+  Q) Quit             back to the BBS
+Command: ═══ THE GRID ═══  runs left: 15
+You slip the antenna out and drift onto the Grid...
+Beacon frames flicker. Somewhere a rogue AP is squatting.
+
+  A) auto-run ALL remaining   1) single run
+  C) enter a PINEAPPLE code   Q) back
+> ╔═ THE CAMP ══════════════════════════════════════════════════════════════════
+║ neo L1 Red Team   INT 30/30  XP 0 (100 to rank)
+║ creds 100 hand / 0 bank   runs 15 pwns 3 0day 0
+╚═════════════════════════════════════════════════════════════════════════════
+  G) the Grid         go wardriving (fight)
+  D) the Dojo         beat your mentor to rank up
+  T) Gear Locker      buy attack tools
+  H) Hardening Bench  buy defense
+  B) Cold Wallet      bank your creds
+  R) Repair Bench     restore Integrity
+  K) Pwn              attack another operator
+  L) the Lounge       romance & rapport
+  J) DJ dB            gamble to double your bank
+  O) Modules          plug-in extras
+  S) Stats            your operator sheet
+  N) Wall of Sheep    news & leaderboard
+  Q) Quit             back to the BBS
+Command: ═══ WALL OF SHEEP ═══  2026-09-13
+  More IoT devices went dark today. The botnet grows.
+  WOPR tripped an IDS and lost the run. Embarrassing.
+
+─── LEADERBOARD ───
+   1) (ghost)l33tsp34k_lucy   L1 kills 0 
+   2) (ghost)WOPR             L1 kills 0 
+   3) (ghost)phr34kshow       L1 kills 0 
+   4) (ghost)sudo_nym         L1 kills 0 
+   5) (ghost)n0v4             L1 kills 0 
+   6) (ghost)caffeine_ghost   L1 kills 0 
+   7) (ghost)NULLpointer      L1 kills 0 
+   8) (ghost)Miss Configuration L1 kills 0 
+   9) (ghost)d1gitalh0b0      L1 kills 0 
+  10) neo              L1 kills 0 <= you
+Press any key to continue...
+╔═ THE CAMP ══════════════════════════════════════════════════════════════════
+║ neo L1 Red Team   INT 30/30  XP 0 (100 to rank)
+║ creds 100 hand / 0 bank   runs 15 pwns 3 0day 0
+╚═════════════════════════════════════════════════════════════════════════════
+  G) the Grid         go wardriving (fight)
+  D) the Dojo         beat your mentor to rank up
+  T) Gear Locker      buy attack tools
+  H) Hardening Bench  buy defense
+  B) Cold Wallet      bank your creds
+  R) Repair Bench     restore Integrity
+  K) Pwn              attack another operator
+  L) the Lounge       romance & rapport
+  J) DJ dB            gamble to double your bank
+  O) Modules          plug-in extras
+  S) Stats            your operator sheet
+  N) Wall of Sheep    news & leaderboard
+  Q) Quit             back to the BBS
+Command: ═══ GAMES ════════════════════════════════════════════════════════════════════
+
+  1) L.O.R.P.                   Legend of the Red Pineapple — turn-based RPG
+  2) Hangman                    guess the hacker word before the shell dies
+  3) CTF Coinflip               guess the bit, build a streak
+
+  Q) Back to main menu
+
+Select a game: ╔═ Test BBS ══════════════════════════════════════════════════════════════════
+║
+║  G) Games                play door games (L.O.R.P. & more)
+║  B) Message Boards       public forums
+║  C) Chat                 live teleconference
+║  N) News                 the Wall of Sheep (daily)
+║  I) Bulletins            sysop announcements
+║  M) Mail (0)             read & send messages
+║  W) Who's Online (1)     who is connected
+║  U) User List            directory & last callers
+║  P) Page                 send a live line to a user
+║  O) One-liners           the graffiti wall
+║  A) Account              settings, terminal, SSH keys
+║  Q) Quit                 log off
+║
+╚═════════════════════════════════════════════════════════════════════════════
+Command [neo]: 
+Stay frosty. 73!
+
+
+============================================================
+COMBAT SAMPLE — three Grid runs (Level 5, seeded RNG)
+============================================================
+
+-- Run 1 vs Botnet Node --
+  You hit Botnet Node for 438 (power!)
+  You cracked the Botnet Node! +3500 XP, +1500 creds
+  => WIN  (+3500 XP, +1500 creds, -0 Integrity)
+
+-- Run 2 vs Botnet Node --
+  You hit Botnet Node for 216
+  You cracked the Botnet Node! +3500 XP, +1500 creds
+  => WIN  (+3500 XP, +1500 creds, -0 Integrity)
+
+-- Run 3 vs Ransomware Daemon --
+  You hit Ransomware Daemon for 196
+  You cracked the Ransomware Daemon! +3800 XP, +1400 creds
+  => WIN  (+3800 XP, +1400 creds, -0 Integrity)

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pager-bbs"
+version = "0.1.4"
+description = "A lightweight, scalable multiplayer BBS and door-game server for the Hak5 WiFi Pineapple Pager (and any terminal)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Mike (BigBirbI-10)" }]
+keywords = ["bbs", "door-games", "telnet", "ssh", "pineapple-pager", "hak5", "lord"]
+
+# The core server needs no third-party packages (telnet + sqlite3 + tomllib
+# are all stdlib). SSH is an optional extra.
+dependencies = []
+
+[project.optional-dependencies]
+ssh = ["asyncssh>=2.14"]
+# `asyncio_mode = "auto"` (below) needs pytest-asyncio; asyncssh lets the SSH
+# transport tests run.
+dev = ["pytest>=7", "pytest-asyncio>=0.23", "asyncssh>=2.14"]
+
+[project.scripts]
+pager-bbs = "pagerbbs.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["pagerbbs*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

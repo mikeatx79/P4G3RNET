@@ -1,0 +1,14 @@
+.git
+tests/
+docs/
+client/
+data/
+*.db
+*.db-*
+*.log
+__pycache__/
+*.pyc
+.venv/
+config.toml
+ssh_host_key*
+.pytest_cache/
