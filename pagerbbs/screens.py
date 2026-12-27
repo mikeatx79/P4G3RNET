@@ -29,7 +29,7 @@ async def games_menu(s: "Session") -> None:
         await s.out("  |14Q|07) |15Back to main menu")
         await s.out("")
         await s.out("|07Select a game|15: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([(str(i), d.title) for i, d in enumerate(doors, 1)] + [("Q", "Back")])
         if k is None or k == "Q" or k == keys.ESC:
             return
         if k.isdigit():
@@ -693,3 +693,20 @@ async def _directory_add(s: "Session") -> None:
     await s.out("|10Added to the network directory.|07" if ok
                 else "|12That host:port is already listed.|07")
     await s.pause()
+
+async def help_screen(s):
+    await s.cls()
+    await s.out("|14P4G3RNET - GETTING STARTED|07")
+    await s.out("This is a classic BBS: a shared world of doors, mail and boards.")
+    await s.out("Start with Games > Legend of the Red Pineapple (L.O.R.P.).")
+    await s.out("Pick a class, explore the Grid, bank credits, buy gear and rank up.")
+    await s.out("Daily turns reset; come back tomorrow. All credits are virtual.")
+    await s.out("")
+    await s.out("|10PAGER CONTROLS|07")
+    await s.out("D-pad cycles options. Green selects/continues. Red backs out.")
+    await s.out("Hold Red to open the local guide and keyboard from anywhere.")
+    await s.out("In keyboard: arrows move, Green types, Red deletes.")
+    await s.out("Select Enter to submit, Close to return to the game.")
+    await s.out("For classic terminal users, type the highlighted hotkey.")
+    await s.out("Telnet is plaintext: use a unique password and trusted LAN.")
+    await s.pause("Press Green / any key to go back...")

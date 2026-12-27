@@ -157,8 +157,8 @@ class LorpDoor(Door):
         cls = "R"
         while True:
             await s.out("|07Class |15[R/F/P]: |07", newline=False)
-            k = await s.hotkey()
-            if k is None:
+            k = await s.choose([(key, info[0]) for key, info in content.CLASSES.items()])
+            if k in (None, keys.ESC):
                 return None
             if k in content.CLASSES:
                 cls = k
@@ -217,22 +217,39 @@ class LorpDoor(Door):
                 ("O", "Modules", "plug-in extras"),
                 ("S", "Stats", "your operator sheet"),
                 ("N", "Wall of Sheep", "news & leaderboard"),
+                ("I", "Field Guide", "how to play and progress"),
                 ("Q", "Quit", "back to the BBS"),
             ]
             for k, name, desc in opts:
                 await s.out(f"  |14{k}|07) |15{name:<16} |08{desc}")
             await s.out("|07Command|15: |07", newline=False)
-            k = await s.hotkey()
+            k = await s.choose([(key, name) for key, name, _ in opts])
             if k in ("Q", keys.ESC, None):
                 return
             handlers = {
                 "G": self._grid, "D": self._dojo, "T": self._gear, "H": self._armor,
                 "B": self._bank, "R": self._repair, "K": self._pwn, "L": self._lounge,
                 "J": self._dj, "O": self._modules, "S": self._stats, "N": self._wall,
+                "I": self._field_guide,
             }
             if k in handlers:
                 await handlers[k](s, op)
                 await m.save(s.db, op)
+
+    async def _field_guide(self, s, op: Operator) -> None:
+        await s.cls()
+        await s.out("|12LEGEND OF THE RED PINEAPPLE|07 - |15FIELD GUIDE")
+        await s.out("")
+        await s.out("THE GRID: spend daily runs to gain XP and creds.")
+        await s.out("DOJO: fight your mentor when you have enough XP.")
+        await s.out("GEAR/HARDENING: improve attack and defense.")
+        await s.out("COLD WALLET: bank creds to protect them if fried.")
+        await s.out("REPAIR: recover Integrity. Check costs first.")
+        await s.out("PWN: challenge other operators with daily turns.")
+        await s.out("LOUNGE: build rapport. NEWS: follow the world.")
+        await s.out("When fried, return tomorrow. Each day resets turns.")
+        await s.out("Red backs out; Green selects. Hold Red for local help.")
+        await s.pause("Press Green / any key to return to camp...")
 
     # -- the Grid (PvE) ----------------------------------------------------
 
@@ -254,7 +271,7 @@ class LorpDoor(Door):
             spirits = "|10 (Caffeinated!)" if op.in_spirits else ""
             await s.out(f"  |14C|07) enter a PINEAPPLE code{spirits}   |14Q|07) back")
             await s.out("|07> |07", newline=False)
-            k = await s.hotkey()
+            k = await s.choose([("1", "Single run"), ("A", "Auto-run all"), ("C", "Pineapple code"), ("Q", "Back")])
             if k in ("Q", keys.ESC, None):
                 return
             if k == "C":
@@ -422,7 +439,7 @@ class LorpDoor(Door):
             await s.out("")
             await s.out("|08Buy the |14next|08 tier |14N|08, |14S|08ell current, |14Q|08uit|07: |07",
                         newline=False)
-            k = await s.hotkey()
+            k = await s.choose([("N", "Buy next tier"), ("S", "Sell current"), ("Q", "Back")])
             if k in ("Q", keys.ESC, None):
                 return
             if k == "N":
@@ -469,7 +486,7 @@ class LorpDoor(Door):
             await s.out("")
             await s.out("|14D|07)eposit all   |14W|07)ithdraw all   |14A|07)mount   |14Q|07)uit")
             await s.out("|07> |07", newline=False)
-            k = await s.hotkey()
+            k = await s.choose([("D", "Deposit all"), ("W", "Withdraw all"), ("A", "Amount"), ("Q", "Back")])
             if k in ("Q", keys.ESC, None):
                 return
             if k == "D":
@@ -479,8 +496,7 @@ class LorpDoor(Door):
                 op.creds_hand += op.creds_bank
                 op.creds_bank = 0
             elif k == "A":
-                amt = await s.prompt("\r\n|15Deposit amount (negative to withdraw): |07",
-                                     maxlen=12)
+                amt = await s.number_choice("\r\n|15Deposit amount (negative to withdraw): |07", -op.creds_bank, op.creds_hand, maxlen=12)
                 try:
                     n = int(amt)
                 except (TypeError, ValueError):
@@ -551,7 +567,7 @@ class LorpDoor(Door):
             npc = "|08(ghost)" if t.is_npc else "|10(human)"
             await s.out(f"  |14{i:>2}|07) |15{t.handle:<16} |08L{t.level:<3} {npc}")
         await s.out("")
-        sel = await s.prompt("|15Attack which #: |07", maxlen=3)
+        sel = (await s.choose([(str(i), t.handle) for i, t in enumerate(targets[:12], 1)]) if s.pager_mode else await s.prompt("|15Attack which #: |07", maxlen=3))
         if not sel or not sel.isdigit():
             return
         idx = int(sel) - 1
@@ -612,7 +628,10 @@ class LorpDoor(Door):
         await s.out("|14F|07) flirt   " + ("|14M|07) propose (Rapport 20+)   "
                     if op.rapport >= 20 and not op.spouse_name else "") + "|14Q|07) quit")
         await s.out("|07> |07", newline=False)
-        k = await s.hotkey()
+        opts = [("F", "Flirt")]
+        if op.rapport >= 20 and not op.spouse_name:
+            opts.append(("M", "Propose"))
+        k = await s.choose(opts + [("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k == "F":
@@ -677,7 +696,7 @@ class LorpDoor(Door):
         await s.out("  |14C|07) CTF Coinflip        |08wager creds, double or nothing")
         await s.out("  |14Q|07) back")
         await s.out("|07> |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([("D", "Darknet Market"), ("C", "CTF Coinflip"), ("Q", "Back")])
         if k == "D":
             if op.zerodays <= 0:
                 await s.out("|08You have no zero-days.|07")
@@ -696,7 +715,7 @@ class LorpDoor(Door):
             await m.save(s.db, op)
             await s.pause()
         elif k == "C":
-            amt = await s.prompt("\r\n|15Wager (from hand): |07", maxlen=10)
+            amt = await s.number_choice("\r\n|15Wager (from hand): |07", 1, op.creds_hand, maxlen=10)
             try:
                 n = int(amt)
             except (TypeError, ValueError):

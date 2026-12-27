@@ -3,13 +3,14 @@
 
 Connects to a Pager BBS over telnet (dependency-free) and renders the ANSI
 session onto the 480x222 framebuffer using the community ``pagerctl`` library,
-mapping the D-pad and A/B/Power buttons to terminal input, with an on-screen
+mapping the six face buttons to terminal input, with an on-screen
 keyboard for text entry.
 
     D-pad         -> arrow keys
-    A (green)     -> Enter
+    A (green)     -> Select / Enter
     B (red)       -> Esc / Back
-    Power         -> toggle the on-screen keyboard (for typing)
+    Hold B        -> local help; Green from help opens keyboard
+    Power         -> optional keyboard shortcut if firmware exposes it
 
 Config via env vars: PAGERBBS_HOST (your server's LAN address),
 PAGERBBS_PORT (2323). Telnet is the default transport so no ssh client is
@@ -36,7 +37,7 @@ PORT = int(os.environ.get("PAGERBBS_PORT", "2323"))
 
 # Character cell size for the built-in bitmap font at scale 1 (6x8 -> 80x27).
 CW, CH = 6, 8
-COLS, ROWS = 80, 27
+COLS, ROWS = 80, 26
 
 # Telnet constants
 IAC, DONT, DO, WONT, WILL, SB, SE = 255, 254, 253, 252, 251, 250, 240
@@ -49,7 +50,7 @@ OSK_ROWS = [
     "asdfghjkl",
     "zxcvbnm.-_",
     "@/:!?#$%&+",
-    ("Space", "Shift", "Enter", "Exit"),
+    ("Space", "Shift", "Enter", "Close", "Exit"),
 ]
 
 
@@ -120,12 +121,14 @@ class TelnetConn:
                 if b == IAC:
                     self.sb.append(IAC); self.state = "SB"
                 else:
+                    if b == SE and self.sb_opt == OPT_TTYPE and self.sb[:1] == b"\x01":
+                        self._raw(bytes([IAC, SB, OPT_TTYPE, 0]) + b"P4G3RNET" + bytes([IAC, SE]))
                     self.state = "DATA"
         return bytes(out)
 
     def _negotiate(self, cmd: int, opt: int) -> None:
         if cmd == DO:
-            if opt in (OPT_NAWS, OPT_BINARY):
+            if opt in (OPT_NAWS, OPT_BINARY, OPT_TTYPE):
                 self._raw(bytes([IAC, WILL, opt]))
                 if opt == OPT_NAWS:
                     self._naws()
@@ -161,6 +164,8 @@ def render(p, vt: VT) -> None:
             if run.strip():
                 draw_text(p, x * CW, y * CH, run, _rgb(p, fg), 1)
             x = x2
+    p.fill_rect(0, 208, 480, 14, p.rgb(0, 0, 42))
+    draw_text(p, 4, 211, "D-pad: move   A: select   B: back   Hold B: help / keyboard", p.rgb(160, 220, 180), 1)
     p.flip()
 
 
@@ -178,8 +183,56 @@ def render_osk(p, vt: VT, sel_r: int, sel_c: int, shift: bool) -> None:
                 draw_text(p, x, y, disp, p.rgb(0, 0, 0), 1)
             else:
                 draw_text(p, x, y, disp, p.rgb(220, 220, 220), 1)
-    hint = "A=type  Pwr=close  B=backspace  Up/Dn/Lt/Rt=move"
+    hint = "A=type  B=delete  Hold B=help  Select Close to return"
     draw_text(p, 8, base_y + len(OSK_ROWS) * 14, hint, p.rgb(120, 120, 120), 1)
+    p.flip()
+
+
+HELP_PAGES = [
+    ("WELCOME TO P4G3RNET", (
+        "The BBS is back. It fits in your pocket.",
+        "",
+        "Use D-pad to move through menu choices.",
+        "GREEN A selects or continues. RED B backs out.",
+        "Hold RED B for this guide anytime.",
+        "",
+        "D-pad left/right: change help page.",
+        "GREEN A: open keyboard. RED B: resume.",
+        "Long RED from keyboard: return to help.",
+    )),
+    ("LEGEND OF THE RED PINEAPPLE", (
+        "Games > L.O.R.P. is the flagship adventure.",
+        "Pick a class and explore the Grid.",
+        "Single runs spend a turn; auto-run spends more.",
+        "Bank creds, buy gear, repair, train in the Dojo.",
+        "Challenge rivals and check the Wall of Sheep.",
+        "Camp > Field Guide: detailed game tips.",
+        "Numbers: Up/Down change value; Left/Right step.",
+        "Pineapple codes are optional text entry.",
+        "All credits are virtual. No real money.",
+    )),
+    ("KEYBOARD AND COMMUNITY", (
+        "Hold RED B then GREEN A for the keyboard.",
+        "D-pad selects a key. Green types it; Red deletes.",
+        "Shift toggles case. Space inserts a space.",
+        "Enter submits; Close returns without submitting.",
+        "Exit disconnects and restores the Pager UI.",
+        "Use a unique password for this BBS only.",
+        "Explore mail, chat, boards, news and other doors.",
+        "On old-style hotkey prompts, type its letter.",
+        "Telnet is plaintext. Use trusted networks only.",
+    )),
+]
+
+def render_help(p, page):
+    p.clear(p.rgb(0, 0, 22))
+    title, lines = HELP_PAGES[page]
+    draw_text(p, 10, 8, title, p.rgb(100, 255, 140), 2)
+    p.fill_rect(10, 28, 460, 2, p.rgb(60, 150, 80))
+    for i, line in enumerate(lines):
+        draw_text(p, 10, 38 + i * 16, line, p.rgb(220, 235, 225), 1)
+    draw_text(p, 10, 202, f"{page + 1}/{len(HELP_PAGES)}  LEFT/RIGHT: pages   GREEN: keyboard   RED: resume",
+              p.rgb(140, 210, 160), 1)
     p.flip()
 
 
@@ -200,6 +253,10 @@ def main() -> int:
 
     vt = VT(COLS, ROWS)
     osk = False
+    help_active = True
+    help_page = 0
+    red_started = None
+    red_long = False
     sel_r = sel_c = 0
     shift = False
 
@@ -209,6 +266,7 @@ def main() -> int:
         return 1
     try:
         p.set_rotation(270)
+        render_help(p, help_page)
         while True:
             r, _, _ = select.select([conn], [], [], 0.03)
             if conn in r:
@@ -218,11 +276,44 @@ def main() -> int:
                 if data:
                     vt.feed(data)
 
-            cur, pressed, _ = p.poll_input()
+            cur, pressed, released = p.poll_input()
+            red_short = False
+            now = time.monotonic()
+            if pressed & Pager.BTN_B:
+                red_started = now
+                red_long = False
+            if red_started is not None and cur & Pager.BTN_B and now - red_started >= 0.7 and not red_long:
+                red_long = True
+                help_active = True
+                osk = False
+                help_page = 0
+                render_help(p, help_page)
+            if released & Pager.BTN_B:
+                red_short = red_started is not None and not red_long
+                red_started = None
+                red_long = False
+
+            if help_active:
+                if pressed & (Pager.BTN_LEFT | Pager.BTN_UP):
+                    help_page = (help_page - 1) % len(HELP_PAGES)
+                    render_help(p, help_page)
+                elif pressed & (Pager.BTN_RIGHT | Pager.BTN_DOWN):
+                    help_page = (help_page + 1) % len(HELP_PAGES)
+                    render_help(p, help_page)
+                elif pressed & Pager.BTN_A:
+                    help_active = False
+                    osk = True
+                    vt.dirty = True
+                elif red_short:
+                    help_active = False
+                    vt.dirty = True
+                if help_active:
+                    continue
+                # Do not leak the dismissing button into the server session.
+                pressed = 0
+                red_short = False
             if not osk:
-                if (cur & (Pager.BTN_A | Pager.BTN_B)) == (Pager.BTN_A | Pager.BTN_B):
-                    break
-                elif pressed & Pager.BTN_UP:
+                if pressed & Pager.BTN_UP:
                     conn.send(b"\x1b[A")
                 elif pressed & Pager.BTN_DOWN:
                     conn.send(b"\x1b[B")
@@ -232,7 +323,7 @@ def main() -> int:
                     conn.send(b"\x1b[D")
                 elif pressed & Pager.BTN_A:
                     conn.send(b"\r")
-                elif pressed & Pager.BTN_B:
+                elif red_short:
                     conn.send(b"\x1b")
                 elif pressed & Pager.BTN_POWER:
                     osk = True
@@ -259,16 +350,19 @@ def main() -> int:
                         conn.send(b"\r")
                         osk = False
                         vt.dirty = True
+                    elif kch == "Close":
+                        osk = False
+                        vt.dirty = True
                     elif kch == "Exit":
                         break
                     elif kch == "Space":
                         conn.send(b" ")
                     else:
                         conn.send((kch.upper() if shift else kch).encode())
-                elif pressed & Pager.BTN_B:
+                elif red_short:
                     conn.send(b"\x7f")  # backspace
 
-            if osk and (vt.dirty or pressed):
+            if osk and (vt.dirty or pressed or red_short):
                 render_osk(p, vt, sel_r, sel_c, shift)
                 vt.dirty = False
             elif vt.dirty:

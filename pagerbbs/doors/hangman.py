@@ -52,8 +52,8 @@ class HangmanDoor(Door):
                 await s.out(f"|12Shell died. The word was: |15{word}|07")
                 return
             await s.out("|08Guess a letter (Q to quit): |07", newline=False)
-            k = await s.hotkey()
-            if k in ("Q", keys.ESC, None):
+            k = await s.choose([(ch, "Guess " + ch) for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] + [("ESC", "Quit")])
+            if k in (keys.ESC, None) or (k == "Q" and not s.pager_mode):
                 return
             if len(k) != 1 or not k.isalpha():
                 continue

@@ -71,20 +71,22 @@ scp -O server.conf root@172.16.52.1:/root/payloads/user/games/P4G3RNET/server.co
 
 Alternatively leave DEFAULT_BBS_HOST empty and the launcher attempts the stock pickers on first run. To change servers later, replace server.conf. It is read as data, not executed.
 
-Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may vary), and launch the payload. It renders an 80x27 ANSI terminal on the 480x222 landscape display.
+Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may vary), and launch the payload. It renders an 80x26 ANSI terminal with controls footer on the 480x222 landscape display.
 
 | Input | Action |
 |---|---|
 | D-pad | Terminal arrow keys |
 | Green A | Enter / confirm |
 | Red B | Escape / back |
-| Power (short press) | Toggle keyboard; subject to firmware behavior |
-| A + B outside keyboard | Disconnect |
+| Hold Red (0.7 seconds) | Open in-game help from anywhere; use Left/Right to change pages |
+| Green on help | Keyboard |
+| Red on help | Resume |
+| Power (short press) | Optional keyboard shortcut if exposed by firmware |
 | Keyboard D-pad | Select character/action |
 | Keyboard A | Type character, Space, Shift, Enter or Exit |
 | Keyboard B | Backspace |
 
-Select Shift for uppercase, Space to enter a space, Enter to submit, or Exit to disconnect. Non-ASCII characters render with ASCII fallbacks.
+The help guide opens on connection and includes L.O.R.P. instructions. The control footer is always visible during play. Select Shift for uppercase, Space to enter a space, Enter to submit, Close to return without submitting, or Exit to disconnect. The flagship game supports D-pad selection and amount entry (Up/Down changes the value, Left/Right changes step size). Camp → Field Guide explains each game area; optional secret codes and BBS text entry use the keyboard. Some non-game BBS screens still use classic hotkeys: open the keyboard to enter the indicated key. Non-ASCII characters render with ASCII fallbacks.
 
 ## Troubleshooting
 

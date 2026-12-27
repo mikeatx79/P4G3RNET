@@ -30,7 +30,7 @@ class CoinflipDoor(Door):
         await s.out("Guess the bit: |14H|07eads (1) or |14T|07ails (0). Q to quit.")
         while True:
             await s.out(f"\r\n|08streak |14{streak}|08  > |07", newline=False)
-            k = await s.hotkey()
+            k = await s.choose([("H", "Heads (1)"), ("T", "Tails (0)"), ("Q", "Quit")])
             if k in ("Q", keys.ESC, None):
                 break
             if k not in ("H", "T"):

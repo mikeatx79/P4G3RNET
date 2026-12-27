@@ -4,7 +4,7 @@ A free, self-hosted multiplayer BBS and door-game server for the Hak5 WiFi Pinea
 
 ## Features
 
-- Persistent door games: Legend of the Red Pineapple (L.O.R.P.), Hangman and CTF Coinflip (virtual game credits).
+- **Flagship: Legend of the Red Pineapple (L.O.R.P.)**, plus Hangman and CTF Coinflip (virtual game credits). Six-button game menus and an on-device help guide; text entry uses a built-in keyboard.
 - Message boards, chat, mail, pages, bulletins, one-liners, news and accounts.
 - Community payload library (shared code is text only; review before running) and BBS directory. Automatic federation is planned, not implemented.
 - SQLite persistence, optional key-authenticated SSH and a landscape Pager Telnet client.
