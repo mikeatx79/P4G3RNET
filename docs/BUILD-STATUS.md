@@ -1,5 +1,9 @@
 # Pager BBS — build status & roadmap
 
+> Historical September 2026 report. For the December firmware 2.x client,
+> LAN-only deployment and current validation status, see the [README](../README.md)
+> and [changelog](../CHANGELOG.md). Prior test totals below are not a new run.
+
 **v0.1 is complete and verified.** A full multiplayer BBS with SSH + telnet, the
 flagship game L.O.R.P., two more games, the Pager client, tests, Docker, and
 docs. 50 tests pass; live telnet and SSH both serve; a sample playthrough is in

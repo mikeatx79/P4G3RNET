@@ -1,5 +1,12 @@
 # Changelog — Pager BBS
 
+## Unreleased — 2026-12-27
+
+- P4G3RNET branding, free local and Docker hosting, private-network defaults.
+- Pager 2.x UI takeover/release and pinned community Python graphics dependency; hardware validation pending.
+- Corrected USB address, negotiation-only TCP EOF handling, fixed cell rendering, UTF-8 buffering, keyboard controls, and root-safe config parsing.
+- Windows timezone fallback, SQL package data, Docker config/persistence and single-process listener fixes.
+
 All notable changes are recorded here.
 
 ## 0.1.4 — 2026-09-14 (second security deep-dive + correctness pass)

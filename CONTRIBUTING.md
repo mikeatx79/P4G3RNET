@@ -10,19 +10,13 @@ python3 -m pagerbbs            # telnet :2323 (add `pip install asyncssh` for SS
 telnet localhost 2323
 python3 -m pytest -q           # the test suite (needs pytest, pytest-asyncio)
 ```
-Core requires only the Python 3.11+ standard library; SSH needs `asyncssh`.
+Core runs on Python 3.11+ standard library; install `tzdata` for local timezone data where missing and `asyncssh` for SSH.
 
 ## Host your own board
 
-1. Copy `config.example.toml` to `config.toml`; set `name`, `sysop`, `timezone`,
-   and (to appear in the network) `public_host`.
-2. Run under Docker (`docker compose up -d`) or systemd — see
-   [`docs/deployment.md`](docs/deployment.md). Oracle Cloud Always Free is a
-   solid free host.
-3. Open your telnet/ssh ports (two firewall layers on cloud VMs — see the guide).
-4. Add your board in-app under **BBS Network → Add**, or share your host/port so
-   others can list it. Federation (shared payloads + cross-board play) is
-   designed in [`docs/federation-design.md`](docs/federation-design.md).
+Follow the [self-hosting guide](README.md). Use existing equipment, register
+sysop locally, then restrict access to a trusted private LAN. Do not publish
+plaintext Telnet. Federation remains a planned design.
 
 ## Add a door game
 

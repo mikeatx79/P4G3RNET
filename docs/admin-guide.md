@@ -10,11 +10,11 @@ Or Docker / systemd — see `docs/deployment.md`.
 
 ## Becoming the sysop
 
-Set **`[bbs] sysop_handle`** to your handle in `config.toml` *before* you open
-the board to the public — then only that handle gets `is_sysop` when it
-registers, so a stranger can't seize sysop just by connecting first. If you
-leave `sysop_handle` empty (fine for local/dev), the **first account to
-register** is flagged sysop instead. Either way, register yourself early.
+Set **`[bbs] sysop_handle`** to your handle while the server is bound to
+loopback only. Register that handle privately and verify sysop rights before
+allowing LAN clients. A reserved but unregistered handle does not establish
+ownership. If omitted, the first registrant is sysop. Do not publicly expose
+Telnet, which is plaintext.
 (There is no separate admin console yet; sysop currently gates the "add
 bulletin" and "remove listing/payload" actions and is reserved for future
 admin screens.)

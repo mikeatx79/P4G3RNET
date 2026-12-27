@@ -1,43 +1,46 @@
 #!/bin/bash
-# Title: Pager BBS
-# Description: Connect to the Pager BBS and play door games (L.O.R.P. & more)
-# Author: Mike (BigBirbI-10)
-# Version: 0.1
+# Title: P4G3RNET
+# Description: Connect to a self-hosted BBS and play door games
+# Author: Mike
 # Category: Games
-#
-# Install to: /mmc/root/payloads/user/games/PagerBBS/
-# Requires:   python3 (auto-installed) + pagerctl (libpagerctl.so + pagerctl.py)
-#             deployed at /mmc/root/payloads/user/utilities/PAGERCTL/
+# Firmware 2.x: community pagerctl.py and firmware UI takeover commands.
 
-PAYLOAD_DIR="/mmc/root/payloads/user/games/PagerBBS"
-PAGERCTL_DIR="/mmc/root/payloads/user/utilities/PAGERCTL"
+PAYLOAD_DIR=/root/payloads/user/games/PagerBBS
+[ -f "$PAYLOAD_DIR/pagerbbs_client.py" ] || PAYLOAD_DIR=/mmc/root/payloads/user/games/PagerBBS
+export PATH="/mmc/usr/bin:/usr/bin:/bin:$PATH"
+export PYTHONPATH="$PAYLOAD_DIR:${PYTHONPATH:-}"
+export LD_LIBRARY_PATH="/mmc/usr/lib:${LD_LIBRARY_PATH:-}"
 
-export PATH="/mmc/usr/bin:$PATH"
-export PYTHONPATH="$PAYLOAD_DIR:$PAGERCTL_DIR:$PYTHONPATH"
-export LD_LIBRARY_PATH="/mmc/usr/lib:$PAGERCTL_DIR:$LD_LIBRARY_PATH"
-
-# Always bring the stock UI back, even on crash.
-cleanup() { pgrep -x pineapple >/dev/null || /etc/init.d/pineapplepager start 2>/dev/null; }
-trap cleanup EXIT
-
-# Ensure python3 is present (installed to persistent mmc).
-if ! command -v python3 >/dev/null 2>&1; then
-    LOG "Installing python3..."
-    opkg update && opkg -d mmc install python3 python3-ctypes
+if ! command -v python3 >/dev/null || ! python3 -c 'import socket,select,struct,threading,subprocess' 2>/dev/null; then
+    LOG "Python missing; see P4G3RNET install guide."
+    exit 1
+fi
+if [ ! -f "$PAYLOAD_DIR/pagerctl.py" ] || ! command -v UI_TAKEOVER >/dev/null || ! command -v UI_RELEASE >/dev/null; then
+    LOG "Missing pagerctl.py or UI takeover commands. See install guide."
+    exit 1
 fi
 
-# Load or prompt for the server address (uses the stock on-screen keyboard).
+# Parse the configuration as data, never execute it as root shell code.
 CONF="$PAYLOAD_DIR/server.conf"
-[ -f "$CONF" ] && . "$CONF"
+PAGERBBS_HOST="$(sed -n 's/^PAGERBBS_HOST=\([[:alnum:].:_-]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
+PAGERBBS_PORT="$(sed -n 's/^PAGERBBS_PORT=\([0-9]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
 if [ -z "$PAGERBBS_HOST" ]; then
-    PAGERBBS_HOST=$(TEXT_PICKER "BBS host / IP" "10.10.3.235") || exit 0
-    PAGERBBS_PORT=$(NUMBER_PICKER "BBS telnet port" "2323") || exit 0
-    printf 'PAGERBBS_HOST=%s\nPAGERBBS_PORT=%s\n' "$PAGERBBS_HOST" "$PAGERBBS_PORT" > "$CONF"
+    PAGERBBS_HOST="$(TEXT_PICKER 'BBS host / IP' '')" || exit 0
+    PAGERBBS_PORT="$(NUMBER_PICKER 'BBS telnet port' '2323')" || exit 0
 fi
+case "$PAGERBBS_HOST" in ''|*[!a-zA-Z0-9.:_-]*) LOG "Invalid BBS host"; exit 1;; esac
+case "$PAGERBBS_PORT" in ''|*[!0-9]*) LOG "Invalid BBS port"; exit 1;; esac
+if [ "${#PAGERBBS_PORT}" -gt 5 ] || [ "$PAGERBBS_PORT" -lt 1 ] || [ "$PAGERBBS_PORT" -gt 65535 ]; then
+    LOG "Invalid BBS port"
+    exit 1
+fi
+printf 'PAGERBBS_HOST=%s\nPAGERBBS_PORT=%s\n' "$PAGERBBS_HOST" "$PAGERBBS_PORT" > "$CONF"
 export PAGERBBS_HOST PAGERBBS_PORT
-
-LOG "Connecting to $PAGERBBS_HOST:$PAGERBBS_PORT ..."
-/etc/init.d/pineapplepager stop 2>/dev/null
-sleep 0.3
-cd "$PAYLOAD_DIR" && python3 pagerbbs_client.py
-# trap restores the stock UI
+LOG "Connecting to $PAGERBBS_HOST:$PAGERBBS_PORT"
+UI_TAKEOVER || exit 1
+trap 'UI_RELEASE 2>/dev/null' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+export PAGERCTL_EXTERNAL_TAKEOVER=1
+cd "$PAYLOAD_DIR" || exit 1
+python3 pagerbbs_client.py

@@ -201,7 +201,6 @@ async def start_ssh_server(
         encoding=None,  # raw bytes both ways; disables the line editor
         login_timeout=30,
         keepalive_interval=60,
-        reuse_port=True,
     )
     log.info("ssh listening on %s:%d", host, port)
     return server

@@ -10,6 +10,8 @@ Colours are stored as (index 0..15, bg 0..7). The renderer maps them to RGB.
 
 from __future__ import annotations
 
+import codecs
+
 DEFAULT_FG = 7
 DEFAULT_BG = 0
 
@@ -35,7 +37,8 @@ class VT:
         self.bold = False
         self.dirty = True
         self._blank()
-        self._buf = bytearray()
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self._pending = ""
 
     def _blank(self) -> None:
         self.grid = [[(" ", DEFAULT_FG, DEFAULT_BG) for _ in range(self.cols)]
@@ -44,9 +47,8 @@ class VT:
     # -- feeding bytes -----------------------------------------------------
 
     def feed(self, data: bytes) -> None:
-        self._buf.extend(data)
-        text = self._buf.decode("utf-8", "replace")
-        self._buf.clear()
+        text = self._pending + self._decoder.decode(data)
+        self._pending = ""
         i = 0
         n = len(text)
         while i < n:
@@ -61,7 +63,7 @@ class VT:
             i += 1
         if i < n:
             # re-buffer the unconsumed tail (e.g. a split escape sequence)
-            self._buf.extend(text[i:].encode("utf-8", "replace"))
+            self._pending = text[i:]
         self.dirty = True
 
     def _putc(self, ch: str) -> None:

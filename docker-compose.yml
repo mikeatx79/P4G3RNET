@@ -1,18 +1,20 @@
+# Local-only by default. To allow a Pager on your trusted LAN, set BBS_BIND_IP
+# to the host's private LAN IPv4 address in your shell or .env.
 services:
   bbs:
     build: .
     image: pager-bbs:latest
-    restart: unless-stopped          # survive crashes + reboot; honor manual stop
+    restart: unless-stopped
     ports:
-      - "2323:2323"                  # telnet
-      - "2222:2222"                  # ssh
+      - "${BBS_BIND_IP:-127.0.0.1}:2323:2323"
+      - "${BBS_BIND_IP:-127.0.0.1}:2222:2222"
+    environment:
+      PAGERBBS_TELNET_HOST: 0.0.0.0
+      PAGERBBS_SSH_HOST: 0.0.0.0
     volumes:
-      - ./data:/data                 # sqlite db + ssh host key (persistent)
-    ulimits:                         # raise the fd ceiling for many connections
-      nofile:
-        soft: 1048576
-        hard: 1048576
-    read_only: true                  # hardening: read-only root fs (/data is rw)
+      - bbs_data:/data
+      - ./config.toml:/app/config.toml:ro
+    read_only: true
     tmpfs:
       - /tmp
     cap_drop:
@@ -24,3 +26,5 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+volumes:
+  bbs_data:

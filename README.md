@@ -1,145 +1,106 @@
-# Pager BBS 📟🍍
+# P4G3RNET
 
-A lightweight, scalable, multiplayer **BBS and door-game server** for the
-**Hak5 WiFi Pineapple Pager** — and for any telnet/SSH terminal. It hosts
-turn-based, asynchronous, persistent-world door games in the classic 1990s
-style, reachable over an encrypted SSH connection or plain telnet.
-
-Its flagship game is **L.O.R.P. — Legend of the Red Pineapple**, an original
-homage to *Legend of the Red Dragon* rebuilt for a tiny screen, two buttons,
-and a pineapple-flavored hacker world.
-
-> Status: **v0.1 — working and verified.** The server (telnet + SSH), the
-> flagship game, a second game, the Pager client, tests, Docker, and docs are
-> all in place. 50 tests pass and both transports serve live. See a real
-> session in [`docs/sample-playthrough.txt`](docs/sample-playthrough.txt) and
-> the roadmap in [`docs/BUILD-STATUS.md`](docs/BUILD-STATUS.md). The one piece
-> that needs a physical Pager to validate is the framebuffer client glue in
-> [`client/pager/`](client/pager) (its ANSI emulator is unit-tested).
-
----
+A free, self-hosted multiplayer BBS and door-game server for the Hak5 WiFi Pineapple Pager and ordinary terminals. No subscription, cloud account, API key or paid hosting required.
 
 ## Features
 
-Classic BBS, rebuilt for a pocket screen and many users:
+- Persistent door games: Legend of the Red Pineapple (L.O.R.P.), Hangman and CTF Coinflip (virtual game credits).
+- Message boards, chat, mail, pages, bulletins, one-liners, news and accounts.
+- Community payload library (shared code is text only; review before running) and BBS directory. Automatic federation is planned, not implemented.
+- SQLite persistence, optional key-authenticated SSH and a landscape Pager Telnet client.
 
-- **Door games** with a plugin framework: **L.O.R.P. (Legend of the Red
-  Pineapple)** plus Hangman and CTF Coinflip.
-- **Payload Library** — publish and grab Pager payloads (the classic file area,
-  reimagined for the Hak5 community).
-- **BBS Network directory** — travel to other Pager BBSes; built toward a
-  federated network of self-hosted boards.
-- **Message boards** (forums with reply threads) and a **live chat room**.
-- **Private mail**, **comment to sysop**, a **daily news bulletin** (the Wall of
-  Sheep), sysop **bulletins**, and a **one-liner wall**.
-- **Who's online**, **user-to-user paging**, and a **user list / last callers**.
-- Accounts with hashed passwords and **SSH public-key auto-login** (no typing on
-  the Pager); per-user terminal settings (UTF-8/CP437/ASCII, color).
-- Telnet + SSH, SQLite storage, per-IP limits, nightly maintenance.
+**Status:** experimental hobby software. The server can run without a Pager. The client now targets firmware 2.x using community pagerctl.py and the UI takeover interface. Physical firmware 2.1.0 compatibility is not yet verified.
 
-## Why it exists
+## Quick start: host on your own PC, Pi or NAS
 
-Door games were the killer app of dialup BBSes: a fixed number of turns per
-day, a persistent shared world, and asynchronous player-vs-player drama that
-made you log in every single day. That loop is a perfect fit for a device you
-glance at — like the Pager. This project rebuilds that loop for modern,
-always-on, encrypted, multi-user hosting, with original games so there are no
-licensing problems.
+Install Git and Python 3.11 or newer. No separate database or compulsory cloud services.
 
-The full rationale, hardware analysis, and research live in [`docs/`](docs):
-- [`docs/2026-09-13-pager-bbs-door-games-design.md`](docs/2026-09-13-pager-bbs-door-games-design.md) — feasibility + architecture
-- [`docs/2026-09-13-bbs-features-then-and-now.md`](docs/2026-09-13-bbs-features-then-and-now.md) — what made BBSes sticky
-- [`docs/2026-09-13-pager-payload-capabilities-and-patterns.md`](docs/2026-09-13-pager-payload-capabilities-and-patterns.md) — how Pager payloads work
-
-## Design principles
-
-- **Zero required dependencies for telnet.** The core runs on the Python 3.11
-  standard library alone (`asyncio`, `sqlite3`, `tomllib`). SSH is one optional
-  package (`asyncssh`).
-- **Async, single-process, scales to many idle terminals.** Turn-based play is
-  I/O-bound; one small always-free VM holds a large, mostly-idle player base.
-- **SQLite first, Postgres-ready.** A clean data-access layer means the cheap
-  default scales up without a rewrite.
-- **Secure by default.** Rate limiting, input-flood caps, idle timeouts,
-  hashed passwords, SSH key login, non-root, parameterized SQL.
-- **Small, documented, first-principles code** you can read end to end.
-
-## Quickstart (telnet, no install)
+Linux/macOS/WSL:
 
 ```bash
-cd projects/pager-bbs
-cp config.example.toml config.toml          # edit if you like
-python3 -m pagerbbs                          # starts telnet on :2323
-# in another terminal:
-telnet localhost 2323                         # or: nc localhost 2323
+git clone https://github.com/mikeatx79/P4G3RNET.git
+cd P4G3RNET
+cp config.example.toml config.toml
+python3 -m pagerbbs
 ```
 
-To enable encrypted SSH as well:
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/mikeatx79/P4G3RNET.git
+cd P4G3RNET
+Copy-Item config.example.toml config.toml
+py -3 -m pagerbbs
+```
+
+The server listens on localhost TCP 2323 by default. On Linux/macOS/WSL, open a second terminal:
 
 ```bash
-pip install asyncssh
-python3 -m pagerbbs                            # telnet :2323 + ssh :2222
+python3 client/reference_client.py 127.0.0.1 2323
 ```
 
-SSH login is **public-key only**, and only accepts keys already registered to an
-account — so nobody can log in as you by merely knowing your public key. Because
-there is no SSH password prompt, first-time users register **over telnet**, then
-open **Account → SSH keys** and paste their public key
-(`cat ~/.ssh/id_ed25519.pub`). After that, SSH logs you straight in with no
-typing — ideal for the Pager:
+On native Windows, use an ANSI-capable Telnet terminal such as PuTTY, host 127.0.0.1, port 2323, connection type Telnet. The reference Telnet client uses POSIX terminal APIs; the server itself runs on Windows. Stop it with Ctrl-C.
+
+For accurate local daily resets on systems without IANA timezone data, install tzdata (otherwise UTC is used). To enable optional desktop SSH, install asyncssh. Use a Python virtual environment if needed:
 
 ```bash
-ssh -p 2222 yourname@localhost                 # auto-login once your key is registered
+python -m pip install tzdata asyncssh
 ```
 
-## Project layout
+SSH listens on TCP 2222 when enabled and asyncssh is installed. Register locally over Telnet, then add your SSH public key in Account → SSH keys. Verify the server host key and never upload your private key.
 
-```
-pager-bbs/
-├── pagerbbs/              # the server (Python package)
-│   ├── __main__.py        # entrypoint: python3 -m pagerbbs
-│   ├── config.py          # TOML + env config
-│   ├── db.py  schema.sql  # SQLite (WAL), migrations, data-access layer
-│   ├── terminal.py keys.py# ANSI rendering + keypress parsing
-│   ├── session.py         # a connected user, transport-agnostic
-│   ├── transport/         # telnet.py (stdlib) + ssh.py (asyncssh)
-│   ├── auth.py accounts.py# registration, login, password + SSH-key auth
-│   ├── screens/           # login, main menu, who's-online, mail, news
-│   ├── news.py mail.py presence.py scheduler.py
-│   └── doors/             # door-game framework
-│       ├── base.py registry.py
-│       └── lorp/          # Legend of the Red Pineapple
-├── client/
-│   ├── pager/             # the Pineapple Pager client (pagerctl app + payload)
-│   └── reference_client.py# portable test client that drives the BBS
-├── tests/                 # unit + integration tests
-├── tools/                 # seeding / admin helpers
-├── docs/                  # design, research, architecture, deploy, game design
-├── Dockerfile docker-compose.yml
-└── config.example.toml
+```bash
+ssh -p 2222 yourhandle@127.0.0.1
 ```
 
-## Deployment
+## Connect your Pager on your LAN
 
-Designed to run always-on for ~free. See
-[`docs/deployment.md`](docs/deployment.md) — the recommended host is **Oracle
-Cloud Always Free** (Arm), with Docker or a systemd unit, firewall setup, and
-the scaling path to many users.
+1. While the server is still loopback-only, set the sysop_handle in config.toml and register that exact account. Confirm sysop access BEFORE letting anyone else connect; a reserved handle doesn't prove ownership.
+2. Find your server's private LAN IPv4 address (ipconfig on Windows, ip addr on Linux, network settings on macOS).
+3. Stop the server. Edit config.toml: under [telnet] set host to your actual LAN address, e.g. "192.168.1.50". Restart the server.
+4. Allow incoming TCP 2323 from your trusted private LAN subnet only in the host firewall. Connect the Pager to the same network.
+5. Follow the [Pager 2.x installation guide](client/pager/README.md), which covers prerequisites, installation, controls and recovery. Enter the server's LAN IP and port 2323.
+
+**Security:** Telnet is plaintext, including passwords and messages. Use a unique BBS-only password. Do not forward TCP 2323 from your router or expose the BBS to the public internet. Desktop SSH is optional and requires prior key registration; encrypted Pager transport is not yet implemented. For remote access, use a trusted private network/VPN if available. See [SECURITY.md](SECURITY.md).
+
+## Optional: Docker on an existing home server
+
+Copy config.example.toml to config.toml (required). From your checkout:
+
+```bash
+docker compose up -d --build
+docker compose logs -f bbs
+```
+
+The container runs unprivileged and persists the database and SSH host key in the named bbs_data volume. Ports are published on loopback by default. Register the sysop privately, then set BBS_BIND_IP to the host's actual private LAN IPv4 in your environment or untracked .env file and restart Compose to allow your Pager to connect. Configuration is mounted read-only; environment overrides the internal listener addresses for container networking.
+
+```bash
+docker compose down
+git pull
+docker compose up -d --build
+```
+
+Never use docker compose down -v unless you intend to destroy the BBS data. Back up config, database and host key before upgrading. Use one server process per database.
+
+GitHub hosts code and documentation, not live stateful TCP sessions. No paid hosting is required or recommended. See [deployment and backups](docs/deployment.md).
+
+## Tests and development
+
+```bash
+python -m venv .venv
+# Activate the environment for your shell, then:
+python -m pip install -e ".[dev]"
+python -m pytest
+```
+
+Host tests cover the server and client protocol; physical display and button tests still need a Pager. For a no-dependency smoke test, follow the local quick start and log in twice.
 
 ## Documentation
 
-- [`docs/architecture.md`](docs/architecture.md) — how the system fits together
-- [`docs/game-design-lorp.md`](docs/game-design-lorp.md) — L.O.R.P. mechanics
-- [`docs/deployment.md`](docs/deployment.md) — free-tier hosting + scaling
-- [`docs/federation-design.md`](docs/federation-design.md) — the network of boards
-- [`docs/hardware-mods-ideas.md`](docs/hardware-mods-ideas.md) — community & future ideas (deferred)
-- [`SECURITY.md`](SECURITY.md) — security model & reporting
-- [`docs/admin-guide.md`](docs/admin-guide.md) — running it as a sysop
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — host your own, join the network, add games
-- [`docs/BUILD-STATUS.md`](docs/BUILD-STATUS.md) — roadmap & what's verified
-- [`docs/sample-playthrough.txt`](docs/sample-playthrough.txt) — a real session
+- [Pager installation](client/pager/README.md)
+- [Deployment](docs/deployment.md), [admin guide](docs/admin-guide.md), [security](SECURITY.md)
+- [Architecture](docs/architecture.md), [L.O.R.P. game design](docs/game-design-lorp.md), [federation design](docs/federation-design.md) (planned)
+- [Historical build status](docs/BUILD-STATUS.md), [sample session](docs/sample-playthrough.txt), [changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
 
-## License
-
-MIT (this repo's original code, including L.O.R.P.). Bundled third-party doors
-keep their own licenses. See [`LICENSE`](LICENSE).
+MIT — see [LICENSE](LICENSE) and [third-party notices](client/pager/THIRD_PARTY.md).
