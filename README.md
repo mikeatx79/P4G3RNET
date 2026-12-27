@@ -59,7 +59,7 @@ ssh -p 2222 yourhandle@127.0.0.1
 2. Find your server's private LAN IPv4 address (ipconfig on Windows, ip addr on Linux, network settings on macOS).
 3. Stop the server. Edit config.toml: under [telnet] set host to your actual LAN address, e.g. "192.168.1.50". Restart the server.
 4. Allow incoming TCP 2323 from your trusted private LAN subnet only in the host firewall. Connect the Pager to the same network.
-5. Follow the [Pager 2.x installation guide](client/pager/README.md), which covers prerequisites, installation, controls and recovery. Enter the server's LAN IP and port 2323.
+5. Follow the [Pager 2.x standard payload installation guide](client/pager/README.md). Build with `python tools/build_pager_payload.py` to get a complete `dist/P4G3RNET/` folder and ZIP. Install it under the Pager's Games payload directory, then enter the server's LAN IP and port 2323. No separate graphics library download or custom launcher is needed.
 
 **Security:** Telnet is plaintext, including passwords and messages. Use a unique BBS-only password. Do not forward TCP 2323 from your router or expose the BBS to the public internet. Desktop SSH is optional and requires prior key registration; encrypted Pager transport is not yet implemented. For remote access, use a trusted private network/VPN if available. See [SECURITY.md](SECURITY.md).
 
@@ -82,7 +82,13 @@ docker compose up -d --build
 
 Never use docker compose down -v unless you intend to destroy the BBS data. Back up config, database and host key before upgrading. Use one server process per database.
 
-GitHub hosts code and documentation, not live stateful TCP sessions. No paid hosting is required or recommended. See [deployment and backups](docs/deployment.md).
+GitHub hosts code, the standard payload source and documentation, not live stateful TCP sessions. No paid hosting is required or recommended. See [deployment and backups](docs/deployment.md).
+
+## Community network and distribution
+
+The payload is fully source-distributed (Bash and Python, plus documentation and licenses); it contains no packaged binaries or bytecode and performs no runtime code download. The planned distribution channel is Hak5's official Pager payload library (`library/user/games/P4G3RNET/`), submitted once physical hardware testing is complete. The payload is only a client; the BBS remains a separately self-hostable server. An optional community-hosted hub could provide an accessible starting board without being required for independent boards.
+
+Currently each board has its own database and local directory of other boards; traveling requires reconnecting to a different host/port. Cross-board echomail, shared payload synchronization, common player identity and inter-BBS door games are design goals, not yet implemented or wire-compatible with established BBS networks. We should implement and test encrypted public client access and explicit federation/legacy-network adapters before promoting a public hub. See [federation design](docs/federation-design.md).
 
 ## Tests and development
 

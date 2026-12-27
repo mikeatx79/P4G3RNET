@@ -2,7 +2,7 @@
 
 **Target:** firmware 2.x. Hak5's [download portal](https://downloads.hak5.org/pineapple/pager) lists 2.1.0 stable (November 24, 2026). This client targets the modern community graphics API; it has not yet been verified on a physical 2.1.0 Pager. Earlier firmware and alternate bootloaders are not supported by this guide.
 
-The payload is a Telnet terminal, not a server. First start a local BBS following the [root README](../../README.md). Telnet is unencrypted: use a unique BBS-only password and trusted LAN.
+The payload is a Telnet terminal, not a server. First start a local BBS following the [server project](https://github.com/mikeatx79/P4G3RNET). Telnet is unencrypted: use a unique BBS-only password and trusted LAN.
 
 ## Prerequisites
 
@@ -34,23 +34,27 @@ python3 -c 'import socket,select,struct,threading,subprocess'
 
 If either UI command is missing, STOP and verify firmware and prerequisites. Do not forcibly stop the stock system UI. Exit SSH.
 
-## Install from your computer
+## Install as a standard payload
 
-From your cloned P4G3RNET directory, download the pinned [community pagerctl.py](https://github.com/pineapple-pager-projects/pagerctl.py/tree/af96bd4cf1aafe59ecfc948b4ecb2bd200535903) dependency. It uses UI_TAKEOVER / UI_RELEASE, not a stopped system UI service. Review the downloaded code before installing it as root.
+This directory contains the complete payload source, including the pinned community [pagerctl.py](https://github.com/pineapple-pager-projects/pagerctl.py/tree/af96bd4cf1aafe59ecfc948b4ecb2bd200535903) library and its MIT license. No staged code download, binary executable, shared library, precompiled bytecode, or proprietary component is bundled. Hak5's installed firmware and Python packages are device prerequisites, and all project-specific code is readable Bash/Python source. Python 3 and the firmware UI takeover commands are the only device prerequisites.
 
-```bash
-curl -fL -o pagerctl.py https://raw.githubusercontent.com/pineapple-pager-projects/pagerctl.py/af96bd4cf1aafe59ecfc948b4ecb2bd200535903/payloads/user/utilities/pagerctl/pagerctl.py
-```
-
-On Windows PowerShell use curl.exe instead of curl. The following OpenSSH commands use legacy SCP mode (-O) to avoid requiring an SFTP subsystem:
+From the repository root on your computer, build the standard payload folder:
 
 ```bash
-ssh root@172.16.52.1 "mkdir -p /root/payloads/user/games/PagerBBS"
-scp -O client/pager/payload.sh client/pager/pagerctl.sh client/pager/pagerbbs_client.py client/pager/vt.py client/pager/bitmap.py pagerctl.py root@172.16.52.1:/root/payloads/user/games/PagerBBS/
-ssh root@172.16.52.1 "chmod +x /root/payloads/user/games/PagerBBS/payload.sh /root/payloads/user/games/PagerBBS/pagerctl.sh"
+python3 tools/build_pager_payload.py
 ```
 
-The launcher also recognizes the older /mmc/root/payloads/user/games/PagerBBS path. Use the root path above for firmware 2.x as in the current community demo; if your device requires the older path, substitute it consistently.
+On Windows use `py -3 tools/build_pager_payload.py`. This creates `dist/P4G3RNET/` and `dist/P4G3RNET.zip` using only the tracked payload files (no private configuration or other user data). Alternatively, copy the complete payload folder manually with the following commands after building it:
+
+```bash
+ssh root@172.16.52.1 "mkdir -p /root/payloads/user/games"
+scp -O -r dist/P4G3RNET root@172.16.52.1:/root/payloads/user/games/
+ssh root@172.16.52.1 "chmod +x /root/payloads/user/games/P4G3RNET/payload.sh"
+```
+
+The resulting folder is the same type of standard payload as other entries in the Games menu: the entrypoint is `payload.sh`. Legacy SCP mode (-O) avoids requiring SFTP. The launcher recognizes the firmware's root and MMC payload paths and the older PagerBBS folder for existing installations. Do not maintain two copies concurrently.
+
+Future distribution: after physical validation, the contents of the built folder are intended for a pull request to [Hak5's official Pager payload library](https://github.com/hak5/wifipineapplepager-payloads) under `library/user/games/P4G3RNET/`. If accepted, users can install via Hak5's on-device Payload Portal. There is no requirement to run a custom bootloader or load a separate app.
 
 ## Configure and launch
 
@@ -62,12 +66,12 @@ PAGERBBS_PORT=2323
 ```
 
 ```bash
-scp -O server.conf root@172.16.52.1:/root/payloads/user/games/PagerBBS/server.conf
+scp -O server.conf root@172.16.52.1:/root/payloads/user/games/P4G3RNET/server.conf
 ```
 
-Alternatively the launcher attempts the stock pickers on first run. To change servers later, replace server.conf. It is read as data, not executed.
+Alternatively leave DEFAULT_BBS_HOST empty and the launcher attempts the stock pickers on first run. To change servers later, replace server.conf. It is read as data, not executed.
 
-Open **Payloads → User → Games → P4G3RNET/PagerBBS** on the Pager (menu labels may vary), and launch the payload. It renders an 80x27 ANSI terminal on the 480x222 landscape display.
+Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may vary), and launch the payload. It renders an 80x27 ANSI terminal on the 480x222 landscape display.
 
 | Input | Action |
 |---|---|
@@ -89,4 +93,4 @@ Select Shift for uppercase, Space to enter a space, Enter to submit, or Exit to 
 - **Blank/frozen UI:** if reachable over SSH, stop the specific stuck client process and run UI_RELEASE. The launcher normally releases the UI on exit, INT and TERM; it does not shut down the pineapplepager service.
 - **Validation checklist:** launch, connect, register, type a mixed-case password, navigate menus, play a door game, send a message, disconnect and confirm the stock UI returns. Report firmware, Git commit and failing step.
 
-The pinned graphics library is separately MIT-licensed. See [third-party notices](THIRD_PARTY.md) for the bundled glyph data.
+The pinned graphics library is bundled with its original MIT license. See [third-party notices](THIRD_PARTY.md) for the bundled glyph data.

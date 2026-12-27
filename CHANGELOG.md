@@ -2,6 +2,8 @@
 
 ## Unreleased — 2026-12-27
 
+- Bundle the pinned MIT pagerctl.py dependency and licenses; add a reproducible source-only standard Games payload ZIP/folder builder. The client launches as P4G3RNET with no hard-coded live BBS endpoint. Document intended Hak5 submission and optional hub without claiming federation interoperability.
+
 - P4G3RNET branding, free local and Docker hosting, private-network defaults.
 - Pager 2.x UI takeover/release and pinned community Python graphics dependency; hardware validation pending.
 - Corrected USB address, negotiation-only TCP EOF handling, fixed cell rendering, UTF-8 buffering, keyboard controls, and root-safe config parsing.

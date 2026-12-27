@@ -22,3 +22,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## pagerctl.py
+
+The bundled Python graphics library is an unchanged copy of [pagerctl.py](https://github.com/pineapple-pager-projects/pagerctl.py/blob/af96bd4cf1aafe59ecfc948b4ecb2bd200535903/payloads/user/utilities/pagerctl/pagerctl.py), pinned at commit `af96bd4cf1aafe59ecfc948b4ecb2bd200535903`. Its upstream MIT notice is reproduced in [LICENSE-pagerctl.txt](LICENSE-pagerctl.txt). The launcher and fixed-cell bitmap renderer avoid any dependency on upstream external fonts, executables, or downloads.

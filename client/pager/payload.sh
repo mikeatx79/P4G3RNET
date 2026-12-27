@@ -2,11 +2,27 @@
 # Title: P4G3RNET
 # Description: Connect to a self-hosted BBS and play door games
 # Author: Mike
-# Category: Games
+# Version: 0.1.5-dev
+# Category: games
 # Firmware 2.x: community pagerctl.py and firmware UI takeover commands.
 
-PAYLOAD_DIR=/root/payloads/user/games/PagerBBS
-[ -f "$PAYLOAD_DIR/pagerbbs_client.py" ] || PAYLOAD_DIR=/mmc/root/payloads/user/games/PagerBBS
+# Options: set these to choose a private BBS initially, or leave the
+# host empty to prompt on first use. No default points to a live service.
+DEFAULT_BBS_HOST=""
+DEFAULT_BBS_PORT="2323"
+
+# Firmware may run a temporary copy of payload.sh; locate the installed files.
+PAYLOAD_DIR=""
+for candidate in /root/payloads/user/games/P4G3RNET /mmc/root/payloads/user/games/P4G3RNET /root/payloads/user/games/PagerBBS /mmc/root/payloads/user/games/PagerBBS; do
+    if [ -f "$candidate/pagerbbs_client.py" ] && [ -f "$candidate/pagerctl.py" ]; then
+        PAYLOAD_DIR="$candidate"
+        break
+    fi
+done
+if [ -z "$PAYLOAD_DIR" ]; then
+    LOG "Install the complete P4G3RNET payload directory."
+    exit 1
+fi
 export PATH="/mmc/usr/bin:/usr/bin:/bin:$PATH"
 export PYTHONPATH="$PAYLOAD_DIR:${PYTHONPATH:-}"
 export LD_LIBRARY_PATH="/mmc/usr/lib:${LD_LIBRARY_PATH:-}"
@@ -25,8 +41,12 @@ CONF="$PAYLOAD_DIR/server.conf"
 PAGERBBS_HOST="$(sed -n 's/^PAGERBBS_HOST=\([[:alnum:].:_-]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
 PAGERBBS_PORT="$(sed -n 's/^PAGERBBS_PORT=\([0-9]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
 if [ -z "$PAGERBBS_HOST" ]; then
-    PAGERBBS_HOST="$(TEXT_PICKER 'BBS host / IP' '')" || exit 0
-    PAGERBBS_PORT="$(NUMBER_PICKER 'BBS telnet port' '2323')" || exit 0
+    PAGERBBS_HOST="$DEFAULT_BBS_HOST"
+    PAGERBBS_PORT="$DEFAULT_BBS_PORT"
+    if [ -z "$PAGERBBS_HOST" ]; then
+        PAGERBBS_HOST="$(TEXT_PICKER 'BBS host / IP' '')" || exit 0
+        PAGERBBS_PORT="$(NUMBER_PICKER 'BBS telnet port' "$DEFAULT_BBS_PORT")" || exit 0
+    fi
 fi
 case "$PAGERBBS_HOST" in ''|*[!a-zA-Z0-9.:_-]*) LOG "Invalid BBS host"; exit 1;; esac
 case "$PAGERBBS_PORT" in ''|*[!0-9]*) LOG "Invalid BBS port"; exit 1;; esac

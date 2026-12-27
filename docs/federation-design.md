@@ -11,9 +11,8 @@ This is a design and roadmap. Layer 1 is already built.
 
 ### Layer 1 — Directory + travel (BUILT, v0.1.1)
 Every board is fully independent. A shared **directory** (`directory.py`, the
-"BBS Network" menu) lists known boards by name, host, and port. A user picks one
-and their client connects to it. Because the client already takes a host/port,
-"travel to another board" is just reconnecting. Zero trust between boards, zero
+"BBS Network" menu) lists known boards by name, host, and port. The menu lists a board's name, address and port; the user reconnects manually
+by configuring their client. A one-click client board picker is not implemented. Zero trust between boards, zero
 shared state. This alone creates a browsable network.
 
 - **Directory distribution:** start with a human-maintained list (users add
@@ -58,9 +57,9 @@ world (Mike's board is the natural hub given the audience).
 
 ## Identity across boards
 
-The SSH public key is the natural **portable identity**. We already capture it
-at login and can auto-create/bind an account. So the same key logs you in on any
-board as "you", and league packets can attribute cross-board actions to a stable
+The SSH public key is the natural **portable identity**. The current server accepts registered keys only. New accounts must be
+registered and keys enrolled on each board independently. A future verified
+identity exchange could let the same key identify a person across boards, and league packets can attribute cross-board actions to a stable
 key fingerprint rather than a handle (handles collide across boards). Display
 name = `handle@board` when showing cross-board data.
 
@@ -92,6 +91,21 @@ GET https://board-b.example/federation/v1/feed?since=<cursor>
 ```
 Each item's `sig` is verified against the peer's pinned key. Boards pull peers on
 a schedule (reuse `scheduler.py`), apply valid items idempotently by id.
+
+## Standards and optional community hub
+
+The BBS directory is not an implementation of a standard inter-BBS protocol.
+FidoNet-style echomail and interoperable door networking require real protocol
+implementations or adapters, test peers and operators willing to participate.
+Do not advertise automatic federation or any standards compatibility before
+those tests exist.
+
+An optional community hub (potentially operated by Hak5 or a volunteer) could
+run the same open-source server and provide a shared game world and directory.
+Independent boards must remain usable when the hub is offline, with opt-in
+peer relationships. The payload must never hard-code a live endpoint. Public
+hub access additionally needs encrypted Pager transport, secure initial
+enrollment, abuse controls and a review of federation trust and privacy.
 
 ## Why this fits the audience
 
