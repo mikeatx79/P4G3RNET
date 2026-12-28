@@ -145,15 +145,19 @@ class LorpDoor(Door):
         if op is not None:
             return op
         await s.cls()
-        await s.out("|10Welcome to |12L.O.R.P.|10 — |15Legend of the Red Pineapple|07")
-        await s.out("")
-        await s.out("You're a fresh operator on |15the Grid|07, out to take down")
-        await s.out("|12THE RED PINEAPPLE|07 — a legendary rogue botnet C2.")
-        await s.out("")
-        await s.out("Choose your |15class|07:")
-        for k, (name, desc) in content.CLASSES.items():
-            await s.out(f"  |14{k}|07) |15{name:<12} |08{desc}")
-        await s.out("")
+        if s.pager_mode:
+            await s.out("|12LEGEND OF THE RED PINEAPPLE")
+            await s.out("Choose your operator class.")
+        else:
+            await s.out("|10Welcome to |12L.O.R.P.|10 — |15Legend of the Red Pineapple|07")
+            await s.out("")
+            await s.out("You're a fresh operator on |15the Grid|07, out to take down")
+            await s.out("|12THE RED PINEAPPLE|07 — a legendary rogue botnet C2.")
+            await s.out("")
+            await s.out("Choose your |15class|07:")
+            for k, (name, desc) in content.CLASSES.items():
+                await s.out(f"  |14{k}|07) |15{name:<12} |08{desc}")
+            await s.out("")
         cls = "R"
         while True:
             await s.out("|07Class |15[R/F/P]: |07", newline=False)
@@ -195,15 +199,22 @@ class LorpDoor(Door):
             await s.cls()
             nxt = op.next_level_xp
             need = f"{nxt - op.xp:,} to rank" if nxt else "MAX — hunt the Pineapple!"
-            await s.out(f"|12╔═ |15THE CAMP |12" + "═" * max(0, s.cwidth - 12))
-            await s.out(f"|12║ |15{op.handle} |08L{op.level} {op.class_name()}   "
-                        f"|10INT {op.integrity}/{op.max_integrity}  "
-                        f"|14XP {op.xp:,} |08({need})")
-            await s.out(f"|12║ |07creds |14{op.creds_hand:,}|07 hand / "
-                        f"|14{op.creds_bank:,}|07 bank   "
-                        f"|11runs {op.grid_left} pwns {op.pwn_left} "
-                        f"0day {op.zerodays}")
-            await s.out("|12╚" + "═" * max(0, s.cwidth - 1))
+            if s.pager_mode:
+                await s.out("|12L.O.R.P. |15THE CAMP")
+                await s.out(f"|15{op.handle} L{op.level} {op.class_name()}")
+                await s.out(f"|10HP {op.integrity}/{op.max_integrity} |14XP {op.xp:,}")
+                await s.out(f"|14Creds {op.creds_hand:,} |07Bank {op.creds_bank:,}")
+                await s.out(f"|11Runs {op.grid_left} Pwns {op.pwn_left}")
+            else:
+                await s.out(f"|12╔═ |15THE CAMP |12" + "═" * max(0, s.cwidth - 12))
+                await s.out(f"|12║ |15{op.handle} |08L{op.level} {op.class_name()}   "
+                            f"|10INT {op.integrity}/{op.max_integrity}  "
+                            f"|14XP {op.xp:,} |08({need})")
+                await s.out(f"|12║ |07creds |14{op.creds_hand:,}|07 hand / "
+                            f"|14{op.creds_bank:,}|07 bank   "
+                            f"|11runs {op.grid_left} pwns {op.pwn_left} "
+                            f"0day {op.zerodays}")
+                await s.out("|12╚" + "═" * max(0, s.cwidth - 1))
             opts = [
                 ("G", "the Grid", "go wardriving (fight)"),
                 ("D", "the Dojo", "beat your mentor to rank up"),
@@ -220,9 +231,10 @@ class LorpDoor(Door):
                 ("I", "Field Guide", "how to play and progress"),
                 ("Q", "Quit", "back to the BBS"),
             ]
-            for k, name, desc in opts:
-                await s.out(f"  |14{k}|07) |15{name:<16} |08{desc}")
-            await s.out("|07Command|15: |07", newline=False)
+            if not s.pager_mode:
+                for k, name, desc in opts:
+                    await s.out(f"  |14{k}|07) |15{name:<16} |08{desc}")
+                await s.out("|07Command|15: |07", newline=False)
             k = await s.choose([(key, name) for key, name, _ in opts])
             if k in ("Q", keys.ESC, None):
                 return
@@ -237,6 +249,22 @@ class LorpDoor(Door):
                 await m.save(s.db, op)
 
     async def _field_guide(self, s, op: Operator) -> None:
+        if s.pager_mode:
+            pages = [
+                ("THE GRID", "Spend daily runs for XP and creds.", "Dojo: fight your mentor to rank up."),
+                ("GEAR", "Upgrade attack and defense.", "Bank creds to protect them.", "Repair restores Integrity."),
+                ("PWN & LOUNGE", "Challenge rivals with daily turns.", "Build rapport in the Lounge.", "News follows the world."),
+                ("SURVIVAL", "Fried? Return tomorrow.", "Daily turns reset each day.", "Red: back. Green: next."),
+            ]
+            for i, lines in enumerate(pages, 1):
+                await s.cls()
+                await s.out(f"|12L.O.R.P. FIELD GUIDE {i}/{len(pages)}")
+                for line in lines:
+                    await s.out(line)
+                await s.out("|08Green: next  Red: return")
+                if await s.read_key() in (None, keys.ESC):
+                    break
+            return
         await s.cls()
         await s.out("|12LEGEND OF THE RED PINEAPPLE|07 - |15FIELD GUIDE")
         await s.out("")
@@ -815,3 +843,4 @@ class LorpDoor(Door):
                 await self._die(s, op, "the Red Pineapple")
         await m.save(s.db, op)
         await s.pause()
+

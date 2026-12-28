@@ -9,7 +9,7 @@
 # Options: set these to choose a private BBS initially, or leave the
 # host empty to prompt on first use. No default points to a live service.
 DEFAULT_BBS_HOST=""
-DEFAULT_BBS_PORT="2323"
+DEFAULT_BBS_PORT="2222"
 
 # Firmware may run a temporary copy of payload.sh; locate the installed files.
 PAYLOAD_DIR=""
@@ -27,7 +27,7 @@ export PATH="/mmc/usr/bin:/usr/bin:/bin:$PATH"
 export PYTHONPATH="$PAYLOAD_DIR:${PYTHONPATH:-}"
 export LD_LIBRARY_PATH="/mmc/usr/lib:${LD_LIBRARY_PATH:-}"
 
-if ! command -v python3 >/dev/null || ! python3 -c 'import socket,select,struct,threading,subprocess' 2>/dev/null; then
+if ! command -v python3 >/dev/null || ! python3 -c 'import socket,select,struct,threading,subprocess,pty,tty,fcntl,termios' 2>/dev/null; then
     LOG "Python missing; see P4G3RNET install guide."
     exit 1
 fi
@@ -40,12 +40,13 @@ fi
 CONF="$PAYLOAD_DIR/server.conf"
 PAGERBBS_HOST="$(sed -n 's/^PAGERBBS_HOST=\([[:alnum:].:_-]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
 PAGERBBS_PORT="$(sed -n 's/^PAGERBBS_PORT=\([0-9]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
+PAGERBBS_USER="$(sed -n 's/^PAGERBBS_USER=\([[:alnum:]_.-]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
 if [ -z "$PAGERBBS_HOST" ]; then
     PAGERBBS_HOST="$DEFAULT_BBS_HOST"
     PAGERBBS_PORT="$DEFAULT_BBS_PORT"
     if [ -z "$PAGERBBS_HOST" ]; then
         PAGERBBS_HOST="$(TEXT_PICKER 'BBS host / IP' '')" || exit 0
-        PAGERBBS_PORT="$(NUMBER_PICKER 'BBS telnet port' "$DEFAULT_BBS_PORT")" || exit 0
+        PAGERBBS_PORT="$(NUMBER_PICKER 'BBS SSH port' "$DEFAULT_BBS_PORT")" || exit 0
     fi
 fi
 case "$PAGERBBS_HOST" in ''|*[!a-zA-Z0-9.:_-]*) LOG "Invalid BBS host"; exit 1;; esac
@@ -54,8 +55,31 @@ if [ "${#PAGERBBS_PORT}" -gt 5 ] || [ "$PAGERBBS_PORT" -lt 1 ] || [ "$PAGERBBS_P
     LOG "Invalid BBS port"
     exit 1
 fi
-printf 'PAGERBBS_HOST=%s\nPAGERBBS_PORT=%s\n' "$PAGERBBS_HOST" "$PAGERBBS_PORT" > "$CONF"
-export PAGERBBS_HOST PAGERBBS_PORT
+if [ -z "$PAGERBBS_USER" ]; then
+    PAGERBBS_USER="$(TEXT_PICKER 'Choose your BBS handle' '')" || exit 0
+fi
+case "$PAGERBBS_USER" in ''|*[!a-zA-Z0-9_.-]*) LOG "Use letters, numbers, _ . -"; exit 1;; esac
+if [ "${#PAGERBBS_USER}" -lt 2 ] || [ "${#PAGERBBS_USER}" -gt 16 ]; then
+    LOG "Handle must have 2-16 characters"
+    exit 1
+fi
+if ! command -v ssh >/dev/null || ! command -v ssh-keygen >/dev/null; then
+    LOG "OpenSSH client and ssh-keygen required"
+    exit 1
+fi
+umask 077
+mkdir -p /root/.ssh || exit 1
+PAGERBBS_KEY=/root/.ssh/p4g3rnet_ed25519
+PAGERBBS_KNOWN_HOSTS="$PAYLOAD_DIR/known_hosts"
+if [ ! -f "$PAGERBBS_KEY" ]; then
+    ssh-keygen -q -t ed25519 -N '' -f "$PAGERBBS_KEY" || exit 1
+fi
+if [ ! -s "$PAGERBBS_KNOWN_HOSTS" ]; then
+    LOG "Missing verified BBS known_hosts file. See README."
+    exit 1
+fi
+printf 'PAGERBBS_HOST=%s\nPAGERBBS_PORT=%s\nPAGERBBS_USER=%s\n' "$PAGERBBS_HOST" "$PAGERBBS_PORT" "$PAGERBBS_USER" > "$CONF"
+export PAGERBBS_HOST PAGERBBS_PORT PAGERBBS_USER PAGERBBS_KEY PAGERBBS_KNOWN_HOSTS
 LOG "Connecting to $PAGERBBS_HOST:$PAGERBBS_PORT"
 UI_TAKEOVER || exit 1
 trap 'UI_RELEASE 2>/dev/null' EXIT

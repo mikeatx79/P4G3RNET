@@ -2,7 +2,7 @@
 
 **Target:** firmware 2.x. Hak5's [download portal](https://downloads.hak5.org/pineapple/pager) lists 2.1.0 stable (November 24, 2026). This client targets the modern community graphics API; it has not yet been verified on a physical 2.1.0 Pager. Earlier firmware and alternate bootloaders are not supported by this guide.
 
-The payload is a Telnet terminal, not a server. First start a local BBS following the [server project](https://github.com/mikeatx79/P4G3RNET). Telnet is unencrypted: use a unique BBS-only password and trusted LAN.
+The payload is an SSH terminal, not a server. Start a self-hosted server following the [server project](https://github.com/mikeatx79/P4G3RNET). No BBS password is needed.
 
 ## Prerequisites
 
@@ -19,7 +19,9 @@ Inside the device shell, check:
 ```sh
 export PATH=/mmc/usr/bin:/usr/bin:/bin:$PATH
 export LD_LIBRARY_PATH=/mmc/usr/lib:$LD_LIBRARY_PATH
-python3 -c 'import socket,select,struct,threading,subprocess'
+python3 -c 'import socket,select,struct,threading,subprocess,pty,tty,fcntl,termios'
+command -v ssh
+command -v ssh-keygen
 command -v UI_TAKEOVER
 command -v UI_RELEASE
 ```
@@ -29,14 +31,14 @@ If Python/modules are missing, while the device has internet access:
 ```sh
 opkg update
 opkg -d mmc install python3
-python3 -c 'import socket,select,struct,threading,subprocess'
+python3 -c 'import socket,select,struct,threading,subprocess,pty,tty,fcntl,termios'
 ```
 
 If either UI command is missing, STOP and verify firmware and prerequisites. Do not forcibly stop the stock system UI. Exit SSH.
 
 ## Install as a standard payload
 
-This directory contains the complete payload source, including the pinned community [pagerctl.py](https://github.com/pineapple-pager-projects/pagerctl.py/tree/af96bd4cf1aafe59ecfc948b4ecb2bd200535903) library and its MIT license. No staged code download, binary executable, shared library, precompiled bytecode, or proprietary component is bundled. Hak5's installed firmware and Python packages are device prerequisites, and all project-specific code is readable Bash/Python source. Python 3 and the firmware UI takeover commands are the only device prerequisites.
+This directory contains the complete payload source, including the pinned community [pagerctl.py](https://github.com/pineapple-pager-projects/pagerctl.py/tree/af96bd4cf1aafe59ecfc948b4ecb2bd200535903) library and its MIT license. No staged code download, binary executable, shared library, precompiled bytecode, or proprietary component is bundled. Hak5's installed firmware and Python packages are device prerequisites, and all project-specific code is readable Bash/Python source. Python 3, stock OpenSSH (`ssh` and `ssh-keygen`) and the firmware UI takeover commands are required.
 
 From the repository root on your computer, build the standard payload folder:
 
@@ -62,16 +64,19 @@ Create a plain text server.conf file on your computer (UTF-8 without BOM, LF lin
 
 ```ini
 PAGERBBS_HOST=192.168.1.50
-PAGERBBS_PORT=2323
+PAGERBBS_PORT=2222
+PAGERBBS_USER=yourhandle
 ```
 
 ```bash
 scp -O server.conf root@172.16.52.1:/root/payloads/user/games/P4G3RNET/server.conf
 ```
 
-Alternatively leave DEFAULT_BBS_HOST empty and the launcher attempts the stock pickers on first run. To change servers later, replace server.conf. It is read as data, not executed.
+If the handle is omitted, the launcher uses the Pager's stock TEXT_PICKER once. The launcher saves the handle and locally generates an Ed25519 key at `/root/.ssh/p4g3rnet_ed25519`; keep that private key secret and back it up securely if you want to keep your account after a reset. To enroll a new key, the server must explicitly set `[ssh] allow_key_registration = true` and `[security] open_registration = true`. Unknown keys cannot claim existing accounts or the reserved sysop handle.
 
-Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may vary), and launch the payload. It renders an 80x26 ANSI terminal with controls footer on the 480x222 landscape display.
+Before launching, obtain the server public host key from its administrator through a trusted channel (not an unauthenticated network scan). Create `known_hosts` next to `server.conf` with a line such as `[192.168.1.50]:2222 ssh-ed25519 PUBLIC_KEY_FROM_SERVER`, substituting the actual host, port, algorithm and public key. Copy `known_hosts` to the installed payload folder. The client refuses unknown or changed host keys; do not disable verification. To change servers later, update both files. The configuration is read as data, never sourced as shell code.
+
+Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may vary), and launch the payload. It renders an 40x13 ANSI terminal with a double-size bitmap font with controls footer on the 480x222 landscape display.
 
 | Input | Action |
 |---|---|
@@ -93,6 +98,6 @@ The help guide opens on connection and includes L.O.R.P. instructions. The contr
 - **Connection failed:** verify BBS server is running and reachable, its LAN binding, firewall and Pager Wi-Fi. The Pager USB management address is not the server address.
 - **Python missing:** verify the import command above; package names and feeds can vary with firmware.
 - **Blank/frozen UI:** if reachable over SSH, stop the specific stuck client process and run UI_RELEASE. The launcher normally releases the UI on exit, INT and TERM; it does not shut down the pineapplepager service.
-- **Validation checklist:** launch, connect, register, type a mixed-case password, navigate menus, play a door game, send a message, disconnect and confirm the stock UI returns. Report firmware, Git commit and failing step.
+- **Validation checklist:** launch, enroll a key with a new handle, navigate menus, play L.O.R.P., bank credits, send an optional message, disconnect and reconnect without typing, and confirm the stock UI returns. Report firmware, Git commit and failing step.
 
 The pinned graphics library is bundled with its original MIT license. See [third-party notices](THIRD_PARTY.md) for the bundled glyph data.

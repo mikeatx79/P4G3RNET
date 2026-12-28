@@ -1,20 +1,10 @@
 #!/usr/bin/env python3
 """Pager BBS client for the Hak5 WiFi Pineapple Pager (pagerctl framebuffer app).
 
-Connects to a Pager BBS over telnet (dependency-free) and renders the ANSI
-session onto the 480x222 framebuffer using the community ``pagerctl`` library,
-mapping the six face buttons to terminal input, with an on-screen
-keyboard for text entry.
-
-    D-pad         -> arrow keys
-    A (green)     -> Select / Enter
-    B (red)       -> Esc / Back
-    Hold B        -> local help; Green from help opens keyboard
-    Power         -> optional keyboard shortcut if firmware exposes it
-
-Config via env vars: PAGERBBS_HOST (your server's LAN address),
-PAGERBBS_PORT (2323). Telnet is the default transport so no ssh client is
-required on the device; an SSH mode can pipe through `dbclient` later.
+Connects over SSH using the Pager's own persistent key. Six buttons drive
+menus; the full-screen keyboard is reserved for occasional text input.
+Config: PAGERBBS_HOST, PAGERBBS_PORT, PAGERBBS_USER, PAGERBBS_KEY,
+PAGERBBS_KNOWN_HOSTS.
 
 STATUS: written against the documented pagerctl API and this project's server
 output. It needs on-device validation (real Pager + modern pagerctl.py). The bundled tests cover the VT emulator (vt.py) which is the tricky
@@ -28,16 +18,18 @@ import select
 import socket
 import sys
 import time
+import textwrap
+import subprocess
 
 from vt import PALETTE, VT
 from bitmap import draw_text
 
 HOST = os.environ.get("PAGERBBS_HOST", "")
-PORT = int(os.environ.get("PAGERBBS_PORT", "2323"))
+PORT = int(os.environ.get("PAGERBBS_PORT", "2222"))
 
-# Character cell size for the built-in bitmap font at scale 1 (6x8 -> 80x27).
-CW, CH = 6, 8
-COLS, ROWS = 80, 26
+# Double-size bitmap: 40 columns, 13 rows, plus controls.
+CW, CH = 12, 16
+COLS, ROWS = 40, 13
 
 # Telnet constants
 IAC, DONT, DO, WONT, WILL, SB, SE = 255, 254, 253, 252, 251, 250, 240
@@ -52,6 +44,63 @@ OSK_ROWS = [
     "@/:!?#$%&+",
     ("Space", "Shift", "Enter", "Close", "Exit"),
 ]
+
+
+class SSHConn:
+    """Use stock OpenSSH, a raw local PTY, and a pinned server host key."""
+
+    def __init__(self, host, port):
+        import pty
+        import tty
+        import fcntl
+        import termios
+        import struct
+        self.master, slave = pty.openpty()
+        try:
+            tty.setraw(slave)
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
+            env = dict(os.environ, TERM="P4G3RNET")
+            self.proc = subprocess.Popen([
+                "ssh", "-F", "/dev/null", "-tt", "-p", str(port),
+                "-l", os.environ["PAGERBBS_USER"],
+                "-i", os.environ["PAGERBBS_KEY"],
+                "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+                "-o", "StrictHostKeyChecking=yes",
+                "-o", "UserKnownHostsFile=" + os.environ["PAGERBBS_KNOWN_HOSTS"],
+                "-o", "GlobalKnownHostsFile=/dev/null",
+                "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR",
+                "--", host,
+            ], stdin=slave, stdout=slave, stderr=slave, env=env)
+        except BaseException:
+            os.close(self.master)
+            raise
+        finally:
+            os.close(slave)
+
+    def fileno(self):
+        return self.master
+
+    def recv(self):
+        try:
+            return os.read(self.master, 4096) or None
+        except OSError as exc:
+            if exc.errno == 5:  # Linux PTY EOF
+                return None
+            raise
+
+    def send(self, data):
+        if self.proc.poll() is None:
+            os.write(self.master, data)
+
+    def close(self):
+        os.close(self.master)
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
 
 
 class TelnetConn:
@@ -142,6 +191,8 @@ class TelnetConn:
 
 
 def _rgb(p, idx: int):
+    if idx % 16 == 8:
+        return p.rgb(165, 165, 180)  # legible dim text on the tiny display
     r, g, b = PALETTE[idx % 16]
     return p.rgb(r, g, b)
 
@@ -162,77 +213,72 @@ def render(p, vt: VT) -> None:
             if bg:
                 p.fill_rect(x * CW, y * CH, len(run) * CW, CH, _rgb(p, bg))
             if run.strip():
-                draw_text(p, x * CW, y * CH, run, _rgb(p, fg), 1)
+                draw_text(p, x * CW, y * CH, run, _rgb(p, fg), 2)
             x = x2
     p.fill_rect(0, 208, 480, 14, p.rgb(0, 0, 42))
-    draw_text(p, 4, 211, "D-pad: move   A: select   B: back   Hold B: help / keyboard", p.rgb(160, 220, 180), 1)
+    draw_text(p, 0, 208, "D-PAD MOVE  A OK  B BACK  HOLD B HELP", p.rgb(160, 220, 180), 2)
     p.flip()
 
 
 def render_osk(p, vt: VT, sel_r: int, sel_c: int, shift: bool) -> None:
-    render(p, vt)
-    base_y = 222 - (len(OSK_ROWS) + 1) * 14
-    p.fill_rect(0, base_y - 2, 480, 222 - base_y + 2, p.rgb(0, 0, 40))
+    p.clear(p.rgb(0, 0, 30))
+    preview = "".join(cell[0] for cell in vt.grid[vt.cy]).rstrip()
+    draw_text(p, 4, 4, preview[-39:] or ("KEYBOARD [CAPS]" if shift else "KEYBOARD"), p.rgb(130, 255, 170), 2)
     for r, keyrow in enumerate(OSK_ROWS):
+        slot = 94 if r == len(OSK_ROWS) - 1 else 47
         for c, kch in enumerate(keyrow):
             disp = kch.upper() if shift and len(kch) == 1 else kch
-            x = 8 + c * (70 if r == len(OSK_ROWS) - 1 else 30)
-            y = base_y + r * 14
-            if r == sel_r and c == sel_c:
-                p.fill_rect(x - 2, y - 1, max(14, len(disp) * 6 + 4), 13, p.rgb(0, 180, 0))
-                draw_text(p, x, y, disp, p.rgb(0, 0, 0), 1)
-            else:
-                draw_text(p, x, y, disp, p.rgb(220, 220, 220), 1)
-    hint = "A=type  B=delete  Hold B=help  Select Close to return"
-    draw_text(p, 8, base_y + len(OSK_ROWS) * 14, hint, p.rgb(120, 120, 120), 1)
+            scale = 3 if len(disp) == 1 else 2
+            x, y = 5 + c * slot, 27 + r * 27
+            active = r == sel_r and c == sel_c
+            p.fill_rect(x, y, slot - 4, 25, p.rgb(90, 255, 120) if active else p.rgb(25, 42, 65))
+            draw_text(p, x + (slot - 4 - len(disp) * 6 * scale) // 2,
+                      y + (25 - 7 * scale) // 2, disp,
+                      p.rgb(0, 0, 0) if active else p.rgb(235, 245, 255), scale)
+    draw_text(p, 4, 202, "A TYPE  B DELETE  HOLD B HELP", p.rgb(150, 220, 180), 2)
     p.flip()
 
 
 HELP_PAGES = [
-    ("WELCOME TO P4G3RNET", (
-        "The BBS is back. It fits in your pocket.",
-        "",
-        "Use D-pad to move through menu choices.",
-        "GREEN A selects or continues. RED B backs out.",
-        "Hold RED B for this guide anytime.",
-        "",
-        "D-pad left/right: change help page.",
-        "GREEN A: open keyboard. RED B: resume.",
-        "Long RED from keyboard: return to help.",
+    ("P4G3RNET", (
+        "Welcome to the pocket BBS.",
+        "D-pad: move through choices.",
+        "Green: select or continue.",
+        "Red: go back.",
+        "Hold Red: open this guide.",
+        "Your Pager key signs you in.",
+        "No BBS password needed.",
     )),
-    ("LEGEND OF THE RED PINEAPPLE", (
-        "Games > L.O.R.P. is the flagship adventure.",
-        "Pick a class and explore the Grid.",
-        "Single runs spend a turn; auto-run spends more.",
-        "Bank creds, buy gear, repair, train in the Dojo.",
-        "Challenge rivals and check the Wall of Sheep.",
-        "Camp > Field Guide: detailed game tips.",
-        "Numbers: Up/Down change value; Left/Right step.",
-        "Pineapple codes are optional text entry.",
-        "All credits are virtual. No real money.",
+    ("RED PINEAPPLE", (
+        "Games > Legend of the Red Pineapple",
+        "Choose a class. Explore the Grid.",
+        "Fight rivals, bank credits, buy gear.",
+        "Camp > Field Guide for game tips.",
+        "Up/down adjusts amounts.",
+        "Left/right changes the step.",
+        "Credits are virtual, not real money.",
     )),
-    ("KEYBOARD AND COMMUNITY", (
-        "Hold RED B then GREEN A for the keyboard.",
-        "D-pad selects a key. Green types it; Red deletes.",
-        "Shift toggles case. Space inserts a space.",
-        "Enter submits; Close returns without submitting.",
-        "Exit disconnects and restores the Pager UI.",
-        "Use a unique password for this BBS only.",
-        "Explore mail, chat, boards, news and other doors.",
-        "On old-style hotkey prompts, type its letter.",
-        "Telnet is plaintext. Use trusted networks only.",
+    ("OPTIONAL KEYBOARD", (
+        "Only needed for text or codes.",
+        "Hold Red, then Green to open.",
+        "D-pad selects; Green types.",
+        "Red deletes. Shift changes case.",
+        "Enter submits; Close returns.",
+        "Exit disconnects from the BBS.",
+        "Hold Red to return to this guide.",
     )),
 ]
 
 def render_help(p, page):
     p.clear(p.rgb(0, 0, 22))
     title, lines = HELP_PAGES[page]
-    draw_text(p, 10, 8, title, p.rgb(100, 255, 140), 2)
-    p.fill_rect(10, 28, 460, 2, p.rgb(60, 150, 80))
-    for i, line in enumerate(lines):
-        draw_text(p, 10, 38 + i * 16, line, p.rgb(220, 235, 225), 1)
-    draw_text(p, 10, 202, f"{page + 1}/{len(HELP_PAGES)}  LEFT/RIGHT: pages   GREEN: keyboard   RED: resume",
-              p.rgb(140, 210, 160), 1)
+    draw_text(p, 8, 6, title, p.rgb(100, 255, 140), 3)
+    p.fill_rect(8, 31, 464, 2, p.rgb(60, 150, 80))
+    wrapped = [part for line in lines for part in textwrap.wrap(line, 38)]
+    for i, line in enumerate(wrapped[:10]):
+        draw_text(p, 8, 38 + i * 16, line, p.rgb(220, 235, 225), 2)
+    draw_text(p, 0, 208, f"{page + 1}/{len(HELP_PAGES)} L/R PAGES  A KEYS  B RESUME",
+              p.rgb(140, 210, 160), 2)
     p.flip()
 
 
@@ -246,7 +292,7 @@ def main() -> int:
     try:
         if not HOST:
             raise OSError("Configure a BBS host first")
-        conn = TelnetConn(HOST, PORT)
+        conn = SSHConn(HOST, PORT)
     except OSError as e:
         sys.stderr.write(f"Could not connect to {HOST}:{PORT}: {e}\n")
         return 1
@@ -262,7 +308,7 @@ def main() -> int:
 
     p = Pager()
     if p.init() != 0:
-        conn.sock.close()
+        conn.close()
         return 1
     try:
         p.set_rotation(270)
@@ -272,7 +318,14 @@ def main() -> int:
             if conn in r:
                 data = conn.recv()
                 if data is None:
-                    break  # TCP EOF, not a negotiation-only packet
+                    vt.feed(b"\r\n\r\nDisconnected. A/B to exit.")
+                    render(p, vt)
+                    while True:
+                        _, pressed, _ = p.poll_input()
+                        if pressed & (Pager.BTN_A | Pager.BTN_B):
+                            break
+                        time.sleep(0.05)
+                    break
                 if data:
                     vt.feed(data)
 
@@ -373,7 +426,7 @@ def main() -> int:
 
     finally:
         p.cleanup()
-        conn.sock.close()
+        conn.close()
     return 0
 
 

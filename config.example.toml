@@ -38,11 +38,9 @@ host = "127.0.0.1"
 port = 2222
 # Host key is auto-generated on first run if missing (asyncssh).
 host_key = "ssh_host_key"
-# SSH login is public-key ONLY and only accepts keys already registered to an
-# account — the server verifies you actually hold the private key, so nobody
-# can log in as you by merely offering your public key. First-time users
-# register (and add their key) over telnet, then reconnect over SSH. There is deliberately no SSH password prompt; passwords are telnet
-# only. To disable SSH entirely, set enabled = false above.
+# SSH is public-key only. Opt in below to allow new key-only non-admin users.
+# Existing accounts and the configured sysop handle cannot be claimed this way.
+allow_key_registration = false
 
 [security]
 # New-account registration open to anyone who connects.

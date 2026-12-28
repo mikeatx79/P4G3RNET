@@ -22,8 +22,8 @@ connected user and every remote board (once federation exists) is adversarial.
   server-side. All SQL is parameterized (no injection). No `eval`/`exec`/shell.
 - **Passwords** are hashed with `scrypt` (memory-hard), hashed off the event
   loop, and are at least 8 characters. They are entered over telnet only.
-- **SSH is public-key only, and only accepts keys already registered to an
-  account.** Returning `True` for a registered key makes `asyncssh` demand and
+- **SSH is public-key only.** By default only registered keys are allowed;
+  opt-in key registration admits signed new keys for non-admin signup only. Returning `True` for a registered key makes `asyncssh` demand and
   verify the client's signature (proof of private-key possession) before the
   session starts — so an attacker who merely *offers* someone's public key (a
   public value) cannot impersonate them. There is no SSH password or
@@ -59,10 +59,7 @@ connected user and every remote board (once federation exists) is adversarial.
   running. Never run a downloaded payload on a device you care about without
   reading it. The server stores shared payloads as text; executing them on a Pager is a
   separate trust decision.
-- **SSH is key-only and registered-keys-only.** A new user can't reach a shell
-  by SSH at all until their key is registered — they register over telnet, then
-  add their public key in Account → SSH keys. After that, SSH verifies the key's
-  signature and auto-logs them in. The SSH-provided username is treated as
+- **SSH is key-only.** Existing keys auto-login regardless of username. With explicit `allow_key_registration`, an unknown key may create only a new, non-admin user after signature verification; account and reserved-handle collisions are rejected atomically. The SSH-provided username is treated as
   untrusted and sanitized before display (it's only a prefill hint).
 - **LAN-only by default.** Telnet transmits credentials and messages in plaintext.
   Do not publicly expose or forward TCP 2323. Use a unique BBS password and a

@@ -124,10 +124,21 @@ class Session:
         await self.raw("\r\n")
         selected = next((i for i, (key, _) in enumerate(options)
                          if key == default), 0)
+        first = True
         while True:
             key, label = options[selected]
-            text = f"UP/DOWN: {selected + 1}/{len(options)}  [{key}] {label}   A:select B:back"
-            await self.raw("\r" + terminal.CLEAR_LINE + text[:self.cwidth])
+            if not first:
+                await self.raw("\x1b[4A")
+            first = False
+            start = min(max(0, selected - 1), max(0, len(options) - 3))
+            for i in range(start, start + 3):
+                line = ""
+                if i < len(options):
+                    line = ("> " if i == selected else "  ") + options[i][1]
+                await self.raw("\r" + terminal.CLEAR_LINE)
+                await self.out(("|10" if i == selected else "|07") + line[:self.cwidth])
+            await self.raw("\r" + terminal.CLEAR_LINE)
+            await self.out(f"|08{selected + 1}/{len(options)}  A:select B:back")
             pressed = await self.hotkey()
             if pressed in (None, keys.ESC):
                 await self.out("")
@@ -154,7 +165,7 @@ class Session:
         step = 1
         while True:
             await self.raw("\r" + terminal.CLEAR_LINE +
-                           f"{n:,}  Up/Down +/-{step:,}  Left/Right step  A:OK B:back")
+                           f"{n:,}  +/-{step:,}  L/R step")
             k = await self.read_key()
             if k in (None, keys.ESC):
                 await self.out("")
@@ -277,6 +288,25 @@ class Session:
                 await accounts.record_login(self.db, self.uid)
                 await self.out(f"|10Key recognized. Welcome back, |15{self.handle}|10!")
                 return True
+
+            # A signed but unfamiliar key may create an account, never claim
+            # an existing handle or a configured administrator identity.
+            if not (self.config.ssh.allow_key_registration and self.config.security.open_registration):
+                await self.out("|12Key not registered. Contact the sysop.")
+                return False
+            handle = getattr(self.term, "username_hint", "").strip()
+            if (accounts.validate_handle(handle) or
+                    handle.casefold() == self.config.bbs.sysop_handle.strip().casefold()):
+                await self.out("|12Choose a different handle in server.conf.")
+                return False
+            uid = await accounts.enroll_key(self.db, handle, pubkey, width=self.width, height=self.term.height)
+            if uid is None:
+                await self.out("|12Handle or key already in use. No account changed.")
+                return False
+            self.user = dict(await accounts.get_by_id(self.db, uid))
+            await accounts.record_login(self.db, uid)
+            await self.out(f"|10Key registered. Welcome, |15{self.handle}|10!")
+            return True
 
         ip = self.term.remote_ip
         if self.app.auth_limiter.blocked(ip):
@@ -473,6 +503,11 @@ class Session:
         cfg = self.config.bbs
         n_unread = await mail.unread_count(self.db, self.uid)
         online = self.app.presence.count()
+        if self.pager_mode:
+            await self.out("|10P4G3RNET")
+            await self.out(f"|15{self.handle} |08 Online:{online} Mail:{n_unread}")
+            await self.out("|08Choose a destination:")
+            return
         await self.out(f"|11╔═ |15{cfg.name} |11" + "═" * max(0, self.cwidth - len(cfg.name) - 4))
         await self.out("|11║")
         items = [

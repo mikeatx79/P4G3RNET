@@ -7,7 +7,7 @@ A free, self-hosted multiplayer BBS and door-game server for the Hak5 WiFi Pinea
 - **Flagship: Legend of the Red Pineapple (L.O.R.P.)**, plus Hangman and CTF Coinflip (virtual game credits). Six-button game menus and an on-device help guide; text entry uses a built-in keyboard.
 - Message boards, chat, mail, pages, bulletins, one-liners, news and accounts.
 - Community payload library (shared code is text only; review before running) and BBS directory. Automatic federation is planned, not implemented.
-- SQLite persistence, optional key-authenticated SSH and a landscape Pager Telnet client.
+- SQLite persistence, optional key-authenticated SSH and a landscape Pager SSH payload.
 
 **Status:** experimental hobby software. The server can run without a Pager. The client now targets firmware 2.x using community pagerctl.py and the UI takeover interface. Physical firmware 2.1.0 compatibility is not yet verified.
 
@@ -41,13 +41,13 @@ python3 client/reference_client.py 127.0.0.1 2323
 
 On native Windows, use an ANSI-capable Telnet terminal such as PuTTY, host 127.0.0.1, port 2323, connection type Telnet. The reference Telnet client uses POSIX terminal APIs; the server itself runs on Windows. Stop it with Ctrl-C.
 
-For accurate local daily resets on systems without IANA timezone data, install tzdata (otherwise UTC is used). To enable optional desktop SSH, install asyncssh. Use a Python virtual environment if needed:
+For accurate local daily resets on systems without IANA timezone data, install tzdata (otherwise UTC is used). For the Pager payload, install asyncssh. Use a Python virtual environment if needed:
 
 ```bash
 python -m pip install tzdata asyncssh
 ```
 
-SSH listens on TCP 2222 when enabled and asyncssh is installed. Register locally over Telnet, then add your SSH public key in Account → SSH keys. Verify the server host key and never upload your private key.
+SSH listens on TCP 2222 when enabled and asyncssh is installed. To permit key-only signup, set `[ssh] allow_key_registration = true` and `[security] open_registration = true`. Existing keys sign in automatically; new keys can create only new non-admin accounts, never claim an existing handle. Verify the server host key and never upload your private key.
 
 ```bash
 ssh -p 2222 yourhandle@127.0.0.1
@@ -57,11 +57,11 @@ ssh -p 2222 yourhandle@127.0.0.1
 
 1. While the server is still loopback-only, set the sysop_handle in config.toml and register that exact account. Confirm sysop access BEFORE letting anyone else connect; a reserved handle doesn't prove ownership.
 2. Find your server's private LAN IPv4 address (ipconfig on Windows, ip addr on Linux, network settings on macOS).
-3. Stop the server. Edit config.toml: under [telnet] set host to your actual LAN address, e.g. "192.168.1.50". Restart the server.
-4. Allow incoming TCP 2323 from your trusted private LAN subnet only in the host firewall. Connect the Pager to the same network.
-5. Follow the [Pager 2.x standard payload installation guide](client/pager/README.md). Build with `python tools/build_pager_payload.py` to get a complete `dist/P4G3RNET/` folder and ZIP. Install it under the Pager's Games payload directory, then enter the server's LAN IP and port 2323. No separate graphics library download or custom launcher is needed.
+3. Stop the server. Enable SSH key enrollment if desired and disable Telnet in config.toml. Edit config.toml: under [ssh] set host to your actual LAN address, e.g. "192.168.1.50". Restart the server.
+4. Allow incoming TCP 2222 from your trusted private LAN subnet only in the host firewall. Connect the Pager to the same network.
+5. Follow the [Pager 2.x standard payload installation guide](client/pager/README.md). Build with `python tools/build_pager_payload.py` to get a complete `dist/P4G3RNET/` folder and ZIP. Install it under the Pager's Games payload directory, then enter the server's LAN IP and port 2222, plus its verified public host key. No separate graphics library download or custom launcher is needed.
 
-**Security:** Telnet is plaintext, including passwords and messages. Use a unique BBS-only password. Do not forward TCP 2323 from your router or expose the BBS to the public internet. Desktop SSH is optional and requires prior key registration; encrypted Pager transport is not yet implemented. For remote access, use a trusted private network/VPN if available. See [SECURITY.md](SECURITY.md).
+**Security:** Telnet is plaintext, including passwords and messages. Use a unique BBS-only password. Do not forward TCP 2323 from your router or expose the BBS to the public internet. The Pager uses encrypted, pinned-host-key SSH and never needs a BBS password; Telnet is retained only for legacy terminals. Disable Telnet for a Pager-only instance. For remote access, use a trusted private network/VPN if available. See [SECURITY.md](SECURITY.md).
 
 ## Optional: Docker on an existing home server
 

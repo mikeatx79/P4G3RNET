@@ -3,13 +3,9 @@
 If ``asyncssh`` is not installed, :func:`ssh_available` returns ``False`` and the
 server runs telnet only.
 
-SSH is **public-key only** and, crucially, only accepts keys already registered
-to a BBS account. That lets asyncssh require and verify the client's signature
-(proving possession of the private key) before we trust it — so a returning user
-is auto-logged-in with no typing, and an attacker who merely *offers* someone
-else's public key (a public value) cannot get in. New or keyless users connect
-over telnet to register and add their key (Account -> SSH keys); after that, SSH
-auto-logs them in.
+SSH is public-key only. Registered keys sign in automatically. When explicitly
+allowed, a new key can enroll a new non-admin account after signature proof.
+Unknown keys never gain access to an existing account.
 
 Design notes (from asyncssh):
 * the server is created with ``encoding=None`` so stdin/stdout are raw bytes and
@@ -118,7 +114,7 @@ class SSHTerminal(BaseTerminal):
             self.feed_eof()
 
 
-def _make_server_class(key_lookup: KeyLookup, per_ip_limit: int):
+def _make_server_class(key_lookup: KeyLookup, per_ip_limit: int, allow_registration: bool = False):
     class BBSSSHServer(asyncssh.SSHServer):  # type: ignore
         def connection_made(self, conn) -> None:
             self._conn = conn
@@ -135,7 +131,7 @@ def _make_server_class(key_lookup: KeyLookup, per_ip_limit: int):
         def begin_auth(self, username: str) -> bool:
             return True  # require auth (public key)
 
-        # -- public key ONLY, and only keys already registered to an account.
+        # Public key ONLY; a new signed key may enroll if explicitly enabled.
         # Returning True makes asyncssh demand + verify the client's signature,
         # so a merely-offered public key (a public value) can't impersonate.
         def public_key_auth_supported(self) -> bool:
@@ -146,15 +142,14 @@ def _make_server_class(key_lookup: KeyLookup, per_ip_limit: int):
                 line = key.export_public_key().decode("ascii", "replace").strip()
             except Exception:  # pragma: no cover
                 return False
-            if await key_lookup(line):
-                # Recorded only for a registered key; asyncssh will still verify
+            if await key_lookup(line) or allow_registration:
+                # Asyncssh will still verify
                 # the signature before the session is allowed to start.
                 setattr(self._conn, "_bbs_pubkey_line", line)
                 return True
             return False
 
-        # No password / keyboard-interactive: SSH is key-only. New or keyless
-        # users connect over telnet to register and add a key first.
+        # No password or keyboard-interactive authentication.
 
     return BBSSSHServer
 
@@ -166,6 +161,7 @@ async def start_ssh_server(
     handler: SessionHandler,
     key_lookup: KeyLookup,
     per_ip_limit: int = 8,
+    allow_registration: bool = False,
 ):
     """Start the SSH listener. Returns an ``SSHAcceptor`` (has close/wait_closed).
 
@@ -183,6 +179,10 @@ async def start_ssh_server(
             process.exit(1)
             return
         term = SSHTerminal(process)
+        if not term.pubkey_line:
+            process.stdout.write(b"Could not identify authenticated public key.\r\n")
+            process.exit(1)
+            return
         reader_task = asyncio.ensure_future(term.reader_loop())
         try:
             await handler(term)
@@ -193,7 +193,7 @@ async def start_ssh_server(
             reader_task.cancel()
 
     server = await asyncssh.create_server(
-        _make_server_class(key_lookup, per_ip_limit),
+        _make_server_class(key_lookup, per_ip_limit, allow_registration),
         host,
         port,
         server_host_keys=[host_key_path],

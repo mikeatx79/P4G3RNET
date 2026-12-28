@@ -50,11 +50,8 @@ class SSHConfig:
     host: str = "127.0.0.1"
     port: int = 2222
     host_key: str = "ssh_host_key"
-    # NOTE: SSH is public-key ONLY, and only accepts keys already registered to
-    # an account (so the server verifies possession, preventing impersonation
-    # by merely *offering* someone's public key). Passwords are entered over
-    # telnet only. There is deliberately no SSH password/keyboard-interactive
-    # path, so there are no auth-method toggles here.
+    # Opt-in: new, signature-verified public keys may create non-admin accounts.
+    allow_key_registration: bool = False
 
 
 @dataclass(frozen=True)

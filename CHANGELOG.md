@@ -1,4 +1,13 @@
-# Changelog — Pager BBS
+# Changelog
+
+## Unreleased — Pager SSH and readability
+
+- Pager uses stock OpenSSH and persistent key-only identity; pinned host verification, no BBS password.
+- Opt-in, atomic SSH enrollment for new non-admin accounts; no claiming existing handles.
+- Double-size 40x13 terminal; full-screen optional keyboard and native first-run handle picker.
+- Large three-row D-pad menus, compact L.O.R.P. camp, paginated field guide.
+
+— Pager BBS
 
 ## Unreleased — 2026-12-27
 
