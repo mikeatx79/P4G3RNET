@@ -88,7 +88,13 @@ class Session:
                                 title=title):
             await self.out(row)
 
+    async def controls(self, profile: int) -> None:
+        """Select a fixed Pager footer profile, never sent to desktop terminals."""
+        if self.pager_mode:
+            await self.raw(f"\x1b[?{profile}h")
+
     async def pause(self, msg: str = "Press any key to continue...") -> None:
+        await self.controls(9003)
         await self.out("|08" + ("Press any button to continue." if self.pager_mode else msg), newline=False)
         await self.read_key()
         await self.out("")
@@ -114,13 +120,14 @@ class Session:
     def pager_mode(self) -> bool:
         return self.term.term_type.lower() == "p4g3rnet"
 
-    async def choose(self, options, default=None, *, visible=3):
+    async def choose(self, options, default=None, *, visible=3, controls=9002):
         """Desktop hotkeys remain unchanged; Pager uses a six-button selector."""
         if not self.pager_mode:
             return await self.hotkey()
         options = list(options)
         if not options:
             return None
+        await self.controls(controls)
         await self.raw("\r\n")
         selected = next((i for i, (key, _) in enumerate(options)
                          if key == default), 0)
@@ -142,7 +149,7 @@ class Session:
                 else:
                     await self.out("|07" + line[:self.cwidth])
             await self.raw("\r" + terminal.CLEAR_LINE)
-            await self.out(f"|08{selected + 1}/{len(options)}  Green:select Red:back")
+            await self.out(f"|08{selected + 1}/{len(options)}")
             pressed = await self.hotkey()
             if pressed in (None, keys.ESC):
                 await self.out("")
@@ -165,6 +172,7 @@ class Session:
         if maximum < minimum:
             return None
         n = min(maximum, max(minimum, 0))
+        await self.controls(9004)
         await self.out(label)
         step = 1
         while True:
@@ -224,7 +232,7 @@ class Session:
     async def confirm(self, label: str, default: bool = False) -> bool:
         suffix = "" if self.pager_mode else (" [Y/n] " if default else " [y/N] ")
         await self.out(label + "|15" + suffix, newline=False)
-        k = await self.choose([("Y", "Yes"), ("N", "No")], default="Y" if default else "N")
+        k = await self.choose([("Y", "Yes"), ("N", "No")], default="Y" if default else "N", controls=9007)
         await self.out("")
         if k is None:
             return False

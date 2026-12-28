@@ -262,7 +262,8 @@ class LorpDoor(Door):
                 await s.out(f"|12L.O.R.P. FIELD GUIDE {i}/{len(pages)}")
                 for line in lines:
                     await s.out(line)
-                await s.out("|08Green: next  Red: return")
+                await s.controls(9006)
+                await s.out("|08Red: return    Green: next")
                 if await s.read_key() in (None, keys.ESC):
                     break
             return

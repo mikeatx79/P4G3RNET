@@ -434,7 +434,8 @@ async def chat_screen(s: "Session") -> None:
     await s.out("|11═══ |15CHAT |11" + "═" * max(0, s.cwidth - 9))
     others = [e.handle for e in s.app.presence.chat_members()]
     await s.out(f"|08In the room: |07{', '.join(others) if others else '(just you)'}")
-    await s.out("|08Green: compose  Red: leave" if s.pager_mode else "|08Type and press Enter to send. |07/q|08 to leave.|07")
+    await s.controls(9005)
+    await s.out("|08Red: leave    Green: compose" if s.pager_mode else "|08Type and press Enter to send. |07/q|08 to leave.|07")
     await s.hr()
     s.app.presence.join_chat(s.online)
     buf: list[str] = []
@@ -464,7 +465,7 @@ async def chat_screen(s: "Session") -> None:
                     composing = False
                     buf = []
                     await s.raw("\x1b[?9001l")
-                    await s.out("\r\n|08Green: compose  Red: leave")
+                    await s.out("\r\n|08Red: leave    Green: compose")
                     continue
                 break
             if s.pager_mode and not composing:
@@ -483,7 +484,7 @@ async def chat_screen(s: "Session") -> None:
                 if s.pager_mode:
                     composing = False
                     await s.raw("\x1b[?9001l")
-                    await s.out("|08Green: compose  Red: leave")
+                    await s.out("|08Red: leave    Green: compose")
                 else:
                     await s.raw("> ")
             elif k == keys.BACKSPACE:

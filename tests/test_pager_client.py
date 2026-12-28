@@ -122,3 +122,32 @@ def test_startup_and_help_use_buttons_not_keyboard():
         assert conn.sent == [b"\r", b"\r"]
         assert help_view.call_count == 1
         assert keyboard.call_count == 0
+
+
+def test_context_footer_layout_and_split_profiles():
+    from unittest.mock import patch
+    import pagerbbs_client as client
+    class FakePager:
+        def rgb(self, *rgb): return rgb
+        def fill_rect(self, x, y, w, h, color):
+            assert 0 <= x <= x+w <= 480 and 0 <= y <= y+h <= 222
+        def clear(self, color): pass
+        def flip(self): pass
+    p = FakePager()
+    vt = VT(40,13)
+    for mode, expected in client.CONTROL_PROFILES.items():
+        marker = f"\x1b[?{mode}h".encode()
+        vt.feed(marker[:4]); vt.feed(marker[4:])
+        assert vt.controls == mode
+        with patch.object(client, "draw_text", wraps=client.draw_text) as draw:
+            client.render(p, vt)
+            red, green, arrows = draw.call_args_list[-3:]
+            assert red.args[1:4] == (4, 208, expected[0])
+            assert green.args[1:4] == (150, 208, expected[1])
+            assert arrows.args[3] == expected[2] and arrows.args[1] >= 300
+            assert red.args[4] == (255,120,120)
+            assert green.args[4] == (120,255,150)
+    client.render_osk(p, vt, 0, 0, False)
+    for i in range(len(client.HELP_PAGES)):
+        client.render_help(p, i)
+    client.render(p, vt, disconnected=True)

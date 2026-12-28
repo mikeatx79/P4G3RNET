@@ -197,7 +197,26 @@ def _rgb(p, idx: int):
     return p.rgb(r, g, b)
 
 
-def render(p, vt: VT) -> None:
+CONTROL_PROFILES = {
+    9002: ("BACK", "SELECT", "< ^ v >"),
+    9003: ("NEXT", "NEXT", "< ^ v >"),
+    9004: ("CANCEL", "OK", "< ^ v >"),
+    9005: ("LEAVE", "COMPOSE", ""),
+    9006: ("BACK", "NEXT", "< ^ v >"),
+    9007: ("BACK", "OK", "< ^ v >"),
+}
+
+
+def render_controls(p, red, green, directions):
+    """Fixed spatial legend matching the Pager's Red, Green, D-pad layout."""
+    p.fill_rect(0, 208, 480, 14, p.rgb(0, 0, 42))
+    draw_text(p, 4, 208, red, p.rgb(255, 120, 120), 2)
+    draw_text(p, 150, 208, green, p.rgb(120, 255, 150), 2)
+    draw_text(p, 476 - len(directions) * CW, 208, directions,
+              p.rgb(205, 185, 255), 2)
+
+
+def render(p, vt: VT, disconnected=False) -> None:
     p.clear(_rgb(p, 0))
     for y in range(min(vt.rows, ROWS)):
         row = vt.grid[y]
@@ -215,8 +234,10 @@ def render(p, vt: VT) -> None:
             if run.strip():
                 draw_text(p, x * CW, y * CH, run, _rgb(p, fg), 2)
             x = x2
-    p.fill_rect(0, 208, 480, 14, p.rgb(0, 0, 42))
-    draw_text(p, 0, 208, "ARROWS  GREEN OK  RED BACK/HOLD HELP", p.rgb(160, 220, 180), 2)
+    if disconnected:
+        render_controls(p, "EXIT", "EXIT", "")
+    else:
+        render_controls(p, *CONTROL_PROFILES[vt.controls])
     p.flip()
 
 
@@ -235,7 +256,7 @@ def render_osk(p, vt: VT, sel_r: int, sel_c: int, shift: bool) -> None:
             draw_text(p, x + (slot - 4 - len(disp) * 6 * scale) // 2,
                       y + (25 - 7 * scale) // 2, disp,
                       p.rgb(0, 0, 0) if active else p.rgb(235, 245, 255), scale)
-    draw_text(p, 4, 202, "GREEN TYPE  RED CANCEL  DEL DELETE", p.rgb(150, 220, 180), 2)
+    render_controls(p, "CANCEL", "TYPE", "< ^ v >")
     p.flip()
 
 
@@ -277,8 +298,8 @@ def render_help(p, page):
     wrapped = [part for line in lines for part in textwrap.wrap(line, 38)]
     for i, line in enumerate(wrapped[:10]):
         draw_text(p, 8, 38 + i * 16, line, p.rgb(220, 235, 225), 2)
-    draw_text(p, 0, 208, f"{page + 1}/{len(HELP_PAGES)} L/R PAGES  GREEN/RED CLOSE",
-              p.rgb(140, 210, 160), 2)
+    draw_text(p, 432, 12, f"{page + 1}/{len(HELP_PAGES)}", p.rgb(140, 210, 160), 2)
+    render_controls(p, "CLOSE", "CLOSE", "< ^ v >")
     p.flip()
 
 
@@ -320,7 +341,7 @@ def main() -> int:
                 data = conn.recv()
                 if data is None:
                     vt.feed(b"\r\n\r\nDisconnected. Green/Red to exit.")
-                    render(p, vt)
+                    render(p, vt, disconnected=True)
                     while True:
                         _, pressed, _ = p.poll_input()
                         if pressed & (Pager.BTN_A | Pager.BTN_B):

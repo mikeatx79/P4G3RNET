@@ -29,7 +29,7 @@ async def test_pager_six_button_game(tmp_path):
         assert user is not None
         op = await model.load_by_user(app.db, int(user["id"]))
         assert op is not None and op.creds_bank == 100 and op.creds_hand == 0
-        assert "Green:select Red:back" in term.text()
+        assert "1/" in term.text()
     finally:
         await app.db.close()
 

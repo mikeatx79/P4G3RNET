@@ -89,7 +89,7 @@ Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may 
 | Keyboard Green | Select a character or action |
 | Keyboard Red | Cancel text entry |
 
-The main BBS menu opens immediately after SSH authentication, with Games first. Help appears only when you hold Red. Arrow buttons navigate, Green selects or continues, and Red returns. No keyboard appears on menus or continue screens. The stock Hak5 picker handles first-run configuration. The optional in-session keyboard appears only when the BBS requests free-form text; Del deletes, Shift changes case, Enter submits, Red cancels. The flagship game supports button-only menu selections and numeric amounts (Up/Down changes the value, Left/Right changes the step). Camp > Field Guide explains each game area. Non-ASCII characters render with ASCII fallbacks.
+The main BBS menu opens immediately after SSH authentication, with Games first. Help appears only when you hold Red. The footer tracks the current action: red labels on the left, green labels next, and active directional controls on the right. Arrow buttons navigate, Green selects or continues, and Red returns. No keyboard appears on menus or continue screens. The stock Hak5 picker handles first-run configuration. The optional in-session keyboard appears only when the BBS requests free-form text; Del deletes, Shift changes case, Enter submits, Red cancels. The flagship game supports button-only menu selections and numeric amounts (Up/Down changes the value, Left/Right changes the step). Camp > Field Guide explains each game area. Non-ASCII characters render with ASCII fallbacks.
 
 ## Troubleshooting
 

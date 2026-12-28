@@ -27,7 +27,7 @@ async def test_pager_new_key_six_button_game(tmp_path):
         assert "\x1b[?9001h" not in t.text()
         assert "MAIN MENU" in t.text()
         assert "Legend of the Red Pineapple" in t.text()
-        assert "Green:select Red:back" in t.text()
+        assert "1/" in t.text()
         for handle, key, expected in (
             ("neo", "test-key", True),
             ("neo", "different-key", False),

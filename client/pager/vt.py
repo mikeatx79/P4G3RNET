@@ -37,6 +37,7 @@ class VT:
         self.bold = False
         self.dirty = True
         self.text_entry = False
+        self.controls = 9002  # default menu; old servers remain usable
         self._blank()
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self._pending = ""
@@ -114,6 +115,10 @@ class VT:
         # Private P4G3RNET mode: server is waiting for actual text, not a menu.
         if params == "?9001" and final in ("h", "l"):
             self.text_entry = final == "h"
+            return
+        # Private, bounded control profiles (not arbitrary remote footer text).
+        if final == "h" and params in {"?9002", "?9003", "?9004", "?9005", "?9006", "?9007"}:
+            self.controls = int(params[1:])
             return
         nums = [int(x) for x in params.split(";") if x.isdigit()] if params else []
         if final == "H" or final == "f":
