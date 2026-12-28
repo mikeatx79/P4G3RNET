@@ -81,17 +81,15 @@ Open **Payloads → User → Games → P4G3RNET** on the Pager (menu labels may 
 | Input | Action |
 |---|---|
 | D-pad | Terminal arrow keys |
-| Green A | Enter / confirm |
-| Red B | Escape / back |
+| Green | Enter / confirm |
+| Red | Escape / back |
 | Hold Red (0.7 seconds) | Open in-game help from anywhere; use Left/Right to change pages |
-| Green on help | Keyboard |
-| Red on help | Resume |
-| Power (short press) | Optional keyboard shortcut if exposed by firmware |
-| Keyboard D-pad | Select character/action |
-| Keyboard A | Type character, Space, Shift, Enter or Exit |
-| Keyboard B | Backspace |
+| Green or Red on help | Resume |
+| Keyboard arrows | Select character/action |
+| Keyboard Green | Select a character or action |
+| Keyboard Red | Cancel text entry |
 
-The help guide opens on connection and includes L.O.R.P. instructions. The control footer is always visible during play. Select Shift for uppercase, Space to enter a space, Enter to submit, Close to return without submitting, or Exit to disconnect. The flagship game supports D-pad selection and amount entry (Up/Down changes the value, Left/Right changes step size). Camp → Field Guide explains each game area; optional secret codes and BBS text entry use the keyboard. Some non-game BBS screens still use classic hotkeys: open the keyboard to enter the indicated key. Non-ASCII characters render with ASCII fallbacks.
+The main BBS menu opens immediately after SSH authentication, with Games first. Help appears only when you hold Red. Arrow buttons navigate, Green selects or continues, and Red returns. No keyboard appears on menus or continue screens. The stock Hak5 picker handles first-run configuration. The optional in-session keyboard appears only when the BBS requests free-form text; Del deletes, Shift changes case, Enter submits, Red cancels. The flagship game supports button-only menu selections and numeric amounts (Up/Down changes the value, Left/Right changes the step). Camp > Field Guide explains each game area. Non-ASCII characters render with ASCII fallbacks.
 
 ## Troubleshooting
 

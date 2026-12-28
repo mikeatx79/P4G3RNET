@@ -42,7 +42,7 @@ OSK_ROWS = [
     "asdfghjkl",
     "zxcvbnm.-_",
     "@/:!?#$%&+",
-    ("Space", "Shift", "Enter", "Close", "Exit"),
+    ("Space", "Shift", "Del", "Enter", "Cancel"),
 ]
 
 
@@ -216,7 +216,7 @@ def render(p, vt: VT) -> None:
                 draw_text(p, x * CW, y * CH, run, _rgb(p, fg), 2)
             x = x2
     p.fill_rect(0, 208, 480, 14, p.rgb(0, 0, 42))
-    draw_text(p, 0, 208, "D-PAD MOVE  A OK  B BACK  HOLD B HELP", p.rgb(160, 220, 180), 2)
+    draw_text(p, 0, 208, "ARROWS  GREEN OK  RED BACK/HOLD HELP", p.rgb(160, 220, 180), 2)
     p.flip()
 
 
@@ -235,14 +235,14 @@ def render_osk(p, vt: VT, sel_r: int, sel_c: int, shift: bool) -> None:
             draw_text(p, x + (slot - 4 - len(disp) * 6 * scale) // 2,
                       y + (25 - 7 * scale) // 2, disp,
                       p.rgb(0, 0, 0) if active else p.rgb(235, 245, 255), scale)
-    draw_text(p, 4, 202, "A TYPE  B DELETE  HOLD B HELP", p.rgb(150, 220, 180), 2)
+    draw_text(p, 4, 202, "GREEN TYPE  RED CANCEL  DEL DELETE", p.rgb(150, 220, 180), 2)
     p.flip()
 
 
 HELP_PAGES = [
     ("P4G3RNET", (
         "Welcome to the pocket BBS.",
-        "D-pad: move through choices.",
+        "Arrows: move through choices.",
         "Green: select or continue.",
         "Red: go back.",
         "Hold Red: open this guide.",
@@ -260,11 +260,11 @@ HELP_PAGES = [
     )),
     ("OPTIONAL KEYBOARD", (
         "Only needed for text or codes.",
-        "Hold Red, then Green to open.",
-        "D-pad selects; Green types.",
-        "Red deletes. Shift changes case.",
-        "Enter submits; Close returns.",
-        "Exit disconnects from the BBS.",
+        "Opens only for a text prompt.",
+        "Arrows select; Green types.",
+        "Del deletes. Shift changes case.",
+        "Enter submits; Red cancels.",
+        "The keyboard is not a menu.",
         "Hold Red to return to this guide.",
     )),
 ]
@@ -277,7 +277,7 @@ def render_help(p, page):
     wrapped = [part for line in lines for part in textwrap.wrap(line, 38)]
     for i, line in enumerate(wrapped[:10]):
         draw_text(p, 8, 38 + i * 16, line, p.rgb(220, 235, 225), 2)
-    draw_text(p, 0, 208, f"{page + 1}/{len(HELP_PAGES)} L/R PAGES  A KEYS  B RESUME",
+    draw_text(p, 0, 208, f"{page + 1}/{len(HELP_PAGES)} L/R PAGES  GREEN/RED CLOSE",
               p.rgb(140, 210, 160), 2)
     p.flip()
 
@@ -299,7 +299,7 @@ def main() -> int:
 
     vt = VT(COLS, ROWS)
     osk = False
-    help_active = True
+    help_active = False
     help_page = 0
     red_started = None
     red_long = False
@@ -312,13 +312,14 @@ def main() -> int:
         return 1
     try:
         p.set_rotation(270)
-        render_help(p, help_page)
+        vt.feed(b"Connecting to P4G3RNET...")
+        render(p, vt)
         while True:
             r, _, _ = select.select([conn], [], [], 0.03)
             if conn in r:
                 data = conn.recv()
                 if data is None:
-                    vt.feed(b"\r\n\r\nDisconnected. A/B to exit.")
+                    vt.feed(b"\r\n\r\nDisconnected. Green/Red to exit.")
                     render(p, vt)
                     while True:
                         _, pressed, _ = p.poll_input()
@@ -328,6 +329,11 @@ def main() -> int:
                     break
                 if data:
                     vt.feed(data)
+                    if osk != vt.text_entry and not help_active:
+                        osk = vt.text_entry
+                        sel_r = sel_c = 0
+                        shift = False
+                        vt.dirty = True
 
             cur, pressed, released = p.poll_input()
             red_short = False
@@ -355,10 +361,11 @@ def main() -> int:
                     render_help(p, help_page)
                 elif pressed & Pager.BTN_A:
                     help_active = False
-                    osk = True
+                    osk = vt.text_entry
                     vt.dirty = True
                 elif red_short:
                     help_active = False
+                    osk = vt.text_entry
                     vt.dirty = True
                 if help_active:
                     continue
@@ -378,14 +385,8 @@ def main() -> int:
                     conn.send(b"\r")
                 elif red_short:
                     conn.send(b"\x1b")
-                elif pressed & Pager.BTN_POWER:
-                    osk = True
-                    vt.dirty = True
             else:  # on-screen keyboard
-                if pressed & Pager.BTN_POWER:
-                    osk = False
-                    vt.dirty = True
-                elif pressed & Pager.BTN_UP:
+                if pressed & Pager.BTN_UP:
                     sel_r = (sel_r - 1) % len(OSK_ROWS)
                     sel_c = min(sel_c, len(OSK_ROWS[sel_r]) - 1)
                 elif pressed & Pager.BTN_DOWN:
@@ -403,17 +404,20 @@ def main() -> int:
                         conn.send(b"\r")
                         osk = False
                         vt.dirty = True
-                    elif kch == "Close":
+                    elif kch == "Del":
+                        conn.send(b"\x7f")
+                    elif kch == "Cancel":
+                        conn.send(b"\x1b")
                         osk = False
                         vt.dirty = True
-                    elif kch == "Exit":
-                        break
                     elif kch == "Space":
                         conn.send(b" ")
                     else:
                         conn.send((kch.upper() if shift else kch).encode())
                 elif red_short:
-                    conn.send(b"\x7f")  # backspace
+                    conn.send(b"\x1b")  # cancel text prompt
+                    osk = False
+                    vt.dirty = True
 
             if osk and (vt.dirty or pressed or red_short):
                 render_osk(p, vt, sel_r, sel_c, shift)

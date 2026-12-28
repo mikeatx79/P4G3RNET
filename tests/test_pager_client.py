@@ -67,3 +67,58 @@ def test_pager_terminal_type_negotiation(monkeypatch):
     finally:
         local.close()
         peer.close()
+
+
+
+def test_text_entry_mode_is_explicit_and_split_safe():
+    vt = VT(40, 13)
+    vt.feed(b"Press any button to continue.")
+    assert not vt.text_entry
+    vt.feed(b"\x1b[?90")
+    vt.feed(b"01h")
+    assert vt.text_entry
+    vt.feed(b"\x1b[?9001l")
+    assert not vt.text_entry
+
+
+def test_startup_and_help_use_buttons_not_keyboard():
+    import types
+    from unittest.mock import patch
+    import pagerbbs_client as client
+    class FakePager:
+        BTN_A, BTN_B, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 16, 32, 1, 2, 4, 8
+        def __init__(self):
+            self.inputs = iter([
+                (16, 16, 0),  # Green selects main menu
+                (32, 32, 0),  # start holding Red
+                (32, 0, 0),   # Red held: open help
+                (0, 0, 32),   # release Red: stay in help
+                (16, 16, 0),  # Green dismisses help, not sent to server
+                (16, 16, 0),  # Green selects again
+                (16, 16, 0),  # dismiss disconnect notice
+            ])
+        def init(self): return 0
+        def set_rotation(self, rotation): pass
+        def cleanup(self): pass
+        def poll_input(self): return next(self.inputs)
+    class Conn:
+        def __init__(self):
+            self.chunks = iter([b"MAIN MENU", b"", b"", b"", b"", b"", None])
+            self.sent = []
+        def recv(self): return next(self.chunks)
+        def send(self, b): self.sent.append(b)
+        def close(self): pass
+    conn = Conn()
+    with patch.dict(sys.modules, {"pagerctl": types.SimpleNamespace(Pager=FakePager)}), \
+         patch.object(client, "HOST", "test"), \
+         patch.object(client, "SSHConn", return_value=conn), \
+         patch.object(client.select, "select", return_value=([conn], [], [])), \
+         patch.object(client.time, "monotonic", side_effect=[0, 1, 2, 3, 4, 5]), \
+         patch.object(client.time, "sleep"), \
+         patch.object(client, "render"), \
+         patch.object(client, "render_help") as help_view, \
+         patch.object(client, "render_osk") as keyboard:
+        assert client.main() == 0
+        assert conn.sent == [b"\r", b"\r"]
+        assert help_view.call_count == 1
+        assert keyboard.call_count == 0

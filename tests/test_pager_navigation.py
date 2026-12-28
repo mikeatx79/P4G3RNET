@@ -13,7 +13,7 @@ async def test_pager_six_button_game(tmp_path):
     E, B, D = keys.ENTER, keys.ESC, keys.DOWN
     try:
         script = [
-            *"neo", E, E, *"pw123456", E, *"pw123456", E, E, E,
+            *"neo", E, E, *"pw123456", E, *"pw123456", E, E,
             E,  # Main: Games
             E,  # Games: LORP
             E,  # Class: first class
@@ -29,7 +29,7 @@ async def test_pager_six_button_game(tmp_path):
         assert user is not None
         op = await model.load_by_user(app.db, int(user["id"]))
         assert op is not None and op.creds_bank == 100 and op.creds_hand == 0
-        assert "A:select B:back" in term.text()
+        assert "Green:select Red:back" in term.text()
     finally:
         await app.db.close()
 
@@ -44,3 +44,4 @@ async def test_pager_help_and_numeric_selector(tmp_path):
         assert await session.number_choice("Amount", -100, 100) == "10"
     finally:
         await app.db.close()
+

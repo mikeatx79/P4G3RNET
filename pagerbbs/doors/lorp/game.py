@@ -160,7 +160,8 @@ class LorpDoor(Door):
             await s.out("")
         cls = "R"
         while True:
-            await s.out("|07Class |15[R/F/P]: |07", newline=False)
+            if not s.pager_mode:
+                await s.out("|07Class |15[R/F/P]: |07", newline=False)
             k = await s.choose([(key, info[0]) for key, info in content.CLASSES.items()])
             if k in (None, keys.ESC):
                 return None
@@ -235,7 +236,7 @@ class LorpDoor(Door):
                 for k, name, desc in opts:
                     await s.out(f"  |14{k}|07) |15{name:<16} |08{desc}")
                 await s.out("|07Command|15: |07", newline=False)
-            k = await s.choose([(key, name) for key, name, _ in opts])
+            k = await s.choose([(key, name) for key, name, _ in opts], visible=5)
             if k in ("Q", keys.ESC, None):
                 return
             handlers = {
@@ -292,14 +293,19 @@ class LorpDoor(Door):
                 return
             await s.cls()
             await s.out("|11═══ THE GRID ═══|07  runs left: |14" + str(op.grid_left))
-            for line in content.GRID_INTRO:
-                await s.out(line)
-            await s.out("")
-            await s.out("  |14A|07) auto-run ALL remaining   |141|07) single run")
-            spirits = "|10 (Caffeinated!)" if op.in_spirits else ""
-            await s.out(f"  |14C|07) enter a PINEAPPLE code{spirits}   |14Q|07) back")
-            await s.out("|07> |07", newline=False)
-            k = await s.choose([("1", "Single run"), ("A", "Auto-run all"), ("C", "Pineapple code"), ("Q", "Back")])
+            if s.pager_mode:
+                await s.out(f"|10HP {op.integrity}/{op.max_integrity} |14XP {op.xp:,}")
+                if op.in_spirits:
+                    await s.out("|10Caffeinated!")
+            else:
+                for line in content.GRID_INTRO:
+                    await s.out(line)
+                await s.out("")
+                await s.out("  |14A|07) auto-run ALL remaining   |141|07) single run")
+                spirits = "|10 (Caffeinated!)" if op.in_spirits else ""
+                await s.out(f"  |14C|07) enter a PINEAPPLE code{spirits}   |14Q|07) back")
+                await s.out("|07> |07", newline=False)
+            k = await s.choose([("1", "Single run"), ("A", "Auto-run all"), ("C", "Pineapple code"), ("Q", "Back")], visible=4)
             if k in ("Q", keys.ESC, None):
                 return
             if k == "C":

@@ -36,6 +36,7 @@ class VT:
         self.bg = DEFAULT_BG
         self.bold = False
         self.dirty = True
+        self.text_entry = False
         self._blank()
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self._pending = ""
@@ -110,6 +111,10 @@ class VT:
         return 2  # unknown 2-char escape; skip
 
     def _csi(self, params: str, final: str) -> None:
+        # Private P4G3RNET mode: server is waiting for actual text, not a menu.
+        if params == "?9001" and final in ("h", "l"):
+            self.text_entry = final == "h"
+            return
         nums = [int(x) for x in params.split(";") if x.isdigit()] if params else []
         if final == "H" or final == "f":
             row = (nums[0] if len(nums) > 0 else 1) - 1
@@ -159,3 +164,4 @@ class VT:
                 self.bg = _SGR_FG[c - 10]
             elif 90 <= c <= 97:
                 self.fg = _SGR_FG[c - 60] + 8
+

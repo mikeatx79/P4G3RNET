@@ -13,7 +13,7 @@ async def test_pager_new_key_six_button_game(tmp_path):
     await app.setup()
     try:
         E, B, D = keys.ENTER, keys.ESC, keys.DOWN
-        t = FakeTerminal([E, E, E, E, E, D, D, D, D, E, E, B, B, B, B])
+        t = FakeTerminal([E, E, E, E, D, D, D, D, E, E, B, B, B, B])
         t.term_type = "P4G3RNET"
         t.set_size(40, 13)
         t.username_hint = "neo"
@@ -24,6 +24,10 @@ async def test_pager_new_key_six_button_game(tmp_path):
         op = await model.load_by_user(app.db, int(u["id"]))
         assert op and op.creds_bank == 100 and op.creds_hand == 0
         assert "Password:" not in t.text()
+        assert "\x1b[?9001h" not in t.text()
+        assert "MAIN MENU" in t.text()
+        assert "Legend of the Red Pineapple" in t.text()
+        assert "Green:select Red:back" in t.text()
         for handle, key, expected in (
             ("neo", "test-key", True),
             ("neo", "different-key", False),

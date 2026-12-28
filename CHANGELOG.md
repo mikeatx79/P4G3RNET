@@ -2,6 +2,8 @@
 
 ## Unreleased — Pager SSH and readability
 
+- Launch directly into the main BBS menu (no startup help or keyboard). Use Green/Red and named arrows on screen, highlight menu choices, show seven main destinations, open help only on hold Red, and open text entry only for actual text prompts.
+
 - Pager uses stock OpenSSH and persistent key-only identity; pinned host verification, no BBS password.
 - Opt-in, atomic SSH enrollment for new non-admin accounts; no claiming existing handles.
 - Double-size 40x13 terminal; full-screen optional keyboard and native first-run handle picker.

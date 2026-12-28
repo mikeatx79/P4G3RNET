@@ -21,7 +21,7 @@ async def games_menu(s: "Session") -> None:
         await s.cls()
         if s.pager_mode:
             await s.out("|10DOOR GAMES")
-            await s.out("|12Legend of the Red Pineapple")
+            await s.out("|08Choose a game")
         else:
             await s.out("|11═══ |15GAMES |11" + "═" * max(0, s.cwidth - 10))
             await s.out("")
@@ -33,7 +33,7 @@ async def games_menu(s: "Session") -> None:
             await s.out("  |14Q|07) |15Back to main menu")
             await s.out("")
             await s.out("|07Select a game|15: |07", newline=False)
-        k = await s.choose([(str(i), d.title) for i, d in enumerate(doors, 1)] + [("Q", "Back")])
+        k = await s.choose([(str(i), ("Legend of the Red Pineapple" if d.key == "lorp" else d.title)) for i, d in enumerate(doors, 1)] + [("Q", "Back")], visible=6)
         if k is None or k == "Q" or k == keys.ESC:
             return
         if k.isdigit():
@@ -136,7 +136,15 @@ async def _compose_mail(s: "Session") -> None:
     if await s.throttled("mail"):
         return
     await s.out("")
-    to = await s.prompt("|15To (handle): |07", maxlen=16)
+    if s.pager_mode:
+        users = await s.db.fetchall("SELECT handle FROM users WHERE id != ? ORDER BY handle COLLATE NOCASE", (s.uid,))
+        await s.cls()
+        await s.out("|15Send mail to:")
+        to = await s.choose([(u["handle"], u["handle"]) for u in users] + [("", "Cancel")], visible=7)
+        if to == keys.ESC:
+            return
+    else:
+        to = await s.prompt("|15To (handle): |07", maxlen=16)
     if not to:
         return
     target = await accounts.get_by_handle(s.db, to)
@@ -176,7 +184,15 @@ async def page_screen(s: "Session") -> None:
     if await s.throttled("page"):
         return
     await s.out("")
-    to = await s.prompt("|15Page whom (handle): |07", maxlen=16)
+    if s.pager_mode:
+        people = [e.handle for e in s.app.presence.who() if e.handle != s.handle]
+        await s.cls()
+        await s.out("|15Page an online user:")
+        to = await s.choose([(h, h) for h in people] + [("", "Cancel")], visible=7)
+        if to == keys.ESC:
+            return
+    else:
+        to = await s.prompt("|15Page whom (handle): |07", maxlen=16)
     if not to:
         return
     msg = await s.prompt("|15Message: |07", maxlen=120)
@@ -418,11 +434,13 @@ async def chat_screen(s: "Session") -> None:
     await s.out("|11═══ |15CHAT |11" + "═" * max(0, s.cwidth - 9))
     others = [e.handle for e in s.app.presence.chat_members()]
     await s.out(f"|08In the room: |07{', '.join(others) if others else '(just you)'}")
-    await s.out("|08Type and press Enter to send. |07/q|08 to leave.|07")
+    await s.out("|08Green: compose  Red: leave" if s.pager_mode else "|08Type and press Enter to send. |07/q|08 to leave.|07")
     await s.hr()
     s.app.presence.join_chat(s.online)
     buf: list[str] = []
-    await s.raw("> ")
+    composing = not s.pager_mode
+    if composing:
+        await s.raw("> ")
     try:
         while True:
             # show any incoming lines without losing the current input
@@ -434,12 +452,25 @@ async def chat_screen(s: "Session") -> None:
                     break
                 await s.out("\r" + line)
                 drained = True
-            if drained:
+            if drained and composing:
                 await s.raw("> " + "".join(buf))
             k = await s.read_key(timeout=0.5)
             if k is None:
                 if s.term.closed:
                     break
+                continue
+            if s.pager_mode and k == keys.ESC:
+                if composing:
+                    composing = False
+                    buf = []
+                    await s.raw("\x1b[?9001l")
+                    await s.out("\r\n|08Green: compose  Red: leave")
+                    continue
+                break
+            if s.pager_mode and not composing:
+                if k == keys.ENTER:
+                    composing = True
+                    await s.raw("\r\n> \x1b[?9001h")
                 continue
             if k == keys.ENTER:
                 text = "".join(buf).strip()
@@ -449,7 +480,12 @@ async def chat_screen(s: "Session") -> None:
                     break
                 if text:
                     s.app.presence.say_chat(s.online, text)
-                await s.raw("> ")
+                if s.pager_mode:
+                    composing = False
+                    await s.raw("\x1b[?9001l")
+                    await s.out("|08Green: compose  Red: leave")
+                else:
+                    await s.raw("> ")
             elif k == keys.BACKSPACE:
                 if buf:
                     buf.pop()
@@ -458,6 +494,8 @@ async def chat_screen(s: "Session") -> None:
                 buf.append(k)
                 await s.raw(k)
     finally:
+        if s.pager_mode:
+            await s.raw("\x1b[?9001l")
         s.app.presence.leave_chat(s.online)
     await s.out("\r\n|08Left the chat.|07")
 
@@ -701,7 +739,7 @@ async def _directory_add(s: "Session") -> None:
 async def help_screen(s):
     await s.cls()
     if s.pager_mode:
-        for line in ("P4G3RNET HELP", "D-pad moves; Green selects.", "Red goes back.", "Hold Red for the local guide.", "In the guide, Green opens keyboard.", "SSH key signs you in automatically.", "L.O.R.P. > Camp > Field Guide."):
+        for line in ("P4G3RNET HELP", "D-pad moves; Green selects.", "Red goes back.", "Hold Red for the local guide.", "Text keyboard opens only for text.", "SSH key signs you in automatically.", "L.O.R.P. > Camp > Field Guide."):
             await s.out(line)
         await s.pause("Green: return")
         return
@@ -713,9 +751,9 @@ async def help_screen(s):
     await s.out("")
     await s.out("|10PAGER CONTROLS|07")
     await s.out("D-pad cycles options. Green selects/continues. Red backs out.")
-    await s.out("Hold Red to open the local guide and keyboard from anywhere.")
-    await s.out("In keyboard: arrows move, Green types, Red deletes.")
-    await s.out("Select Enter to submit, Close to return to the game.")
+    await s.out("Hold Red to open the local guide.")
+    await s.out("In keyboard: arrows move, Green types, Red cancels.")
+    await s.out("Select Enter to submit, Del to delete.")
     await s.out("For classic terminal users, type the highlighted hotkey.")
     await s.out("Telnet is plaintext: use a unique password and trusted LAN.")
     await s.pause("Press Green / any key to go back...")
