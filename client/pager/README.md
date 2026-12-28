@@ -99,3 +99,17 @@ The main BBS menu opens immediately after SSH authentication, with Games first. 
 - **Validation checklist:** launch, enroll a key with a new handle, navigate menus, play L.O.R.P., bank credits, send an optional message, disconnect and reconnect without typing, and confirm the stock UI returns. Report firmware, Git commit and failing step.
 
 The pinned graphics library is bundled with its original MIT license. See [third-party notices](THIRD_PARTY.md) for the bundled glyph data.
+
+### Development: inspect the actual LCD
+
+Virtual Pager may continue displaying the firmware launch screen while a payload owns the framebuffer. The actual 480×222 image can be captured directly without stopping the firmware service. From the repository root on a computer with a trusted SSH login to the Pager:
+
+```sh
+python tools/capture_pager_frame.py screen.png --ssh root@172.16.52.1
+```
+
+For Wi-Fi testing, substitute the Pager's reachable Wi-Fi address. SSH verifies the known host; no password or identity is embedded. The tool streams exactly one 213,120-byte RGB565 frame with OpenSSH and decodes it using only Python's standard library. `--raw screen.raw` converts an existing dump; `--clockwise` switches the rotation if needed. On the Pager itself the same standalone script accepts `--device`, so a screenshot can be previewed through Virtual Pager's Files page. Do not publish captures containing private BBS text or other user data.
+
+### Wi-Fi and power
+
+P4G3RNET uses normal outbound SSH, not PineAP, monitor mode, or USB-specific networking. Use the firmware's Wi-Fi Client Mode and a reachable BBS address; USB Ethernet is only a development option. The payload uses UI_TAKEOVER / UI_RELEASE, not a full `pineapplepager stop`, to avoid disrupting the API and network services. Keep unrelated scanning/rogue AP features off when not needed via the device's normal settings. An optional battery-saving mode would require testing Wi-Fi association, reassociation, DNS, SSH, screen idle behavior and restoration on supported firmware before enabling it; the payload does not change any radio or service configuration.
