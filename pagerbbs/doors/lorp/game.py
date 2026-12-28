@@ -463,18 +463,38 @@ class LorpDoor(Door):
             await s.cls()
             tier = getattr(op, attr)
             wallet = op.creds_hand + op.creds_bank
-            await s.out(f"|11═══ {title} ═══|07  wallet: |14{wallet:,}")
-            await s.out(f"|08You own: |15{table[tier - 1][0]} |08({statname} {table[tier - 1][2]})")
-            await s.out("")
-            for i, (name, price, stat) in enumerate(table, 1):
-                mark = "|10<owned" if i <= tier else (
-                    "|14 buy" if wallet >= price and i == tier + 1 else "|08")
-                await s.out(f"  |14{i:>2}|07) |15{name:<24} |07{price:>12,} "
-                            f"|08{statname} {stat:<5}{mark}")
-            await s.out("")
-            await s.out("|08Buy the |14next|08 tier |14N|08, |14S|08ell current, |14Q|08uit|07: |07",
-                        newline=False)
-            k = await s.choose([("N", "Buy next tier"), ("S", "Sell current"), ("Q", "Back")])
+            if s.pager_mode:
+                await s.out(f"|11{title}")
+                await s.out(f"|08Credits: |14{wallet:,}")
+                await s.out(f"|08Owned L{tier}: |15{table[tier - 1][0]}")
+                await s.out(f"|08{statname.title()}: |15{table[tier - 1][2]}")
+                if tier < len(table):
+                    name, price, stat = table[tier]
+                    await s.out(f"|08Next L{tier + 1}: |15{name}")
+                    await s.out(f"|08{statname.title()} {stat}  |14{price:,} creds")
+                else:
+                    await s.out("|10Top tier owned")
+                if tier > 1:
+                    await s.out(f"|08Sell for |14{table[tier - 1][1] // 2:,} creds")
+                opts = []
+                if tier < len(table):
+                    opts.append(("N", "Buy next tier"))
+                if tier > 1:
+                    opts.append(("S", "Sell current"))
+                k = await s.choose(opts + [("Q", "Back")], visible=3)
+            else:
+                await s.out(f"|11═══ {title} ═══|07  wallet: |14{wallet:,}")
+                await s.out(f"|08You own: |15{table[tier - 1][0]} |08({statname} {table[tier - 1][2]})")
+                await s.out("")
+                for i, (name, price, stat) in enumerate(table, 1):
+                    mark = "|10<owned" if i <= tier else (
+                        "|14 buy" if wallet >= price and i == tier + 1 else "|08")
+                    await s.out(f"  |14{i:>2}|07) |15{name:<24} |07{price:>12,} "
+                                f"|08{statname} {stat:<5}{mark}")
+                await s.out("")
+                await s.out("|08Buy the |14next|08 tier |14N|08, |14S|08ell current, |14Q|08uit|07: |07",
+                            newline=False)
+                k = await s.choose([("N", "Buy next tier"), ("S", "Sell current"), ("Q", "Back")])
             if k in ("Q", keys.ESC, None):
                 return
             if k == "N":
@@ -516,12 +536,20 @@ class LorpDoor(Door):
     async def _bank(self, s, op: Operator) -> None:
         while True:
             await s.cls()
-            await s.out("|11═══ THE COLD WALLET ═══|07  (10%/day interest)")
-            await s.out(f"|08On hand: |14{op.creds_hand:,}   |08Banked: |14{op.creds_bank:,}")
-            await s.out("")
-            await s.out("|14D|07)eposit all   |14W|07)ithdraw all   |14A|07)mount   |14Q|07)uit")
-            await s.out("|07> |07", newline=False)
-            k = await s.choose([("D", "Deposit all"), ("W", "Withdraw all"), ("A", "Amount"), ("Q", "Back")])
+            if s.pager_mode:
+                await s.out("|11THE COLD WALLET")
+                await s.out(f"|08On hand: |14{op.creds_hand:,}")
+                await s.out(f"|08Banked:  |14{op.creds_bank:,}")
+                await s.out("|08Interest: 10% per day")
+                k = await s.choose([("D", "Deposit all"), ("W", "Withdraw all"),
+                                    ("A", "Amount"), ("Q", "Back")], visible=4)
+            else:
+                await s.out("|11═══ THE COLD WALLET ═══|07  (10%/day interest)")
+                await s.out(f"|08On hand: |14{op.creds_hand:,}   |08Banked: |14{op.creds_bank:,}")
+                await s.out("")
+                await s.out("|14D|07)eposit all   |14W|07)ithdraw all   |14A|07)mount   |14Q|07)uit")
+                await s.out("|07> |07", newline=False)
+                k = await s.choose([("D", "Deposit all"), ("W", "Withdraw all"), ("A", "Amount"), ("Q", "Back")])
             if k in ("Q", keys.ESC, None):
                 return
             if k == "D":
@@ -531,7 +559,18 @@ class LorpDoor(Door):
                 op.creds_hand += op.creds_bank
                 op.creds_bank = 0
             elif k == "A":
-                amt = await s.number_choice("\r\n|15Deposit amount (negative to withdraw): |07", -op.creds_bank, op.creds_hand, maxlen=12)
+                if s.pager_mode:
+                    await s.cls()
+                    await s.out("|11TRANSFER CREDITS")
+                    await s.out(f"|08On hand: |14{op.creds_hand:,}")
+                    await s.out(f"|08Banked:  |14{op.creds_bank:,}")
+                    await s.out("")
+                    await s.out("|07Positive: deposit")
+                    await s.out("|07Negative: withdraw")
+                    label = "|15Transfer amount"
+                else:
+                    label = "\r\n|15Deposit amount (negative to withdraw): |07"
+                amt = await s.number_choice(label, -op.creds_bank, op.creds_hand, maxlen=12)
                 try:
                     n = int(amt)
                 except (TypeError, ValueError):
@@ -598,11 +637,17 @@ class LorpDoor(Door):
             await s.out("|08No targets available.|07")
             await s.pause()
             return
-        for i, t in enumerate(targets[:12], 1):
-            npc = "|08(ghost)" if t.is_npc else "|10(human)"
-            await s.out(f"  |14{i:>2}|07) |15{t.handle:<16} |08L{t.level:<3} {npc}")
-        await s.out("")
-        sel = (await s.choose([(str(i), t.handle) for i, t in enumerate(targets[:12], 1)]) if s.pager_mode else await s.prompt("|15Attack which #: |07", maxlen=3))
+        if s.pager_mode:
+            sel = await s.choose([(str(i), f"{t.handle} L{t.level} " +
+                                  ("ghost" if t.is_npc else "human"))
+                                  for i, t in enumerate(targets[:12], 1)] +
+                                 [("Q", "Back")], visible=7)
+        else:
+            for i, t in enumerate(targets[:12], 1):
+                npc = "|08(ghost)" if t.is_npc else "|10(human)"
+                await s.out(f"  |14{i:>2}|07) |15{t.handle:<16} |08L{t.level:<3} {npc}")
+            await s.out("")
+            sel = await s.prompt("|15Attack which #: |07", maxlen=3)
         if not sel or not sel.isdigit():
             return
         idx = int(sel) - 1
@@ -650,7 +695,10 @@ class LorpDoor(Door):
 
     async def _lounge(self, s, op: Operator) -> None:
         await s.cls()
-        await s.out("|13═══ THE LOUNGE ═══|07  Pia Colada mixes a drink...")
+        if s.pager_mode:
+            await s.out("|13THE LOUNGE - Pia Colada")
+        else:
+            await s.out("|13═══ THE LOUNGE ═══|07  Pia Colada mixes a drink...")
         await s.out(f"|08Your Rapport: |13{op.rapport}")
         if op.spouse_name:
             await s.out(f"|10You are paired with |13{op.spouse_name}|10. "
@@ -659,10 +707,11 @@ class LorpDoor(Door):
             await s.out("|08You've already made your move today.|07")
             await s.pause()
             return
-        await s.out("")
-        await s.out("|14F|07) flirt   " + ("|14M|07) propose (Rapport 20+)   "
-                    if op.rapport >= 20 and not op.spouse_name else "") + "|14Q|07) quit")
-        await s.out("|07> |07", newline=False)
+        if not s.pager_mode:
+            await s.out("")
+            await s.out("|14F|07) flirt   " + ("|14M|07) propose (Rapport 20+)   "
+                        if op.rapport >= 20 and not op.spouse_name else "") + "|14Q|07) quit")
+            await s.out("|07> |07", newline=False)
         opts = [("F", "Flirt")]
         if op.rapport >= 20 and not op.spouse_name:
             opts.append(("M", "Propose"))
@@ -724,13 +773,20 @@ class LorpDoor(Door):
 
     async def _modules(self, s, op: Operator) -> None:
         await s.cls()
-        await s.out("|11═══ MODULES ═══|07  (Hak5-style plug-ins)")
+        if s.pager_mode:
+            await s.out("|11MODULES")
+        else:
+            await s.out("|11═══ MODULES ═══|07  (Hak5-style plug-ins)")
         await s.out(f"|08zero-days: |14{op.zerodays}")
-        await s.out("")
-        await s.out("  |14D|07) The Darknet Market  |08spend a 0-day for a payload buff")
-        await s.out("  |14C|07) CTF Coinflip        |08wager creds, double or nothing")
-        await s.out("  |14Q|07) back")
-        await s.out("|07> |07", newline=False)
+        if s.pager_mode:
+            await s.out("|08Darknet: trade zero-day for gear")
+            await s.out("|08Coinflip: double or lose credits")
+        else:
+            await s.out("")
+            await s.out("  |14D|07) The Darknet Market  |08spend a 0-day for a payload buff")
+            await s.out("  |14C|07) CTF Coinflip        |08wager creds, double or nothing")
+            await s.out("  |14Q|07) back")
+            await s.out("|07> |07", newline=False)
         k = await s.choose([("D", "Darknet Market"), ("C", "CTF Coinflip"), ("Q", "Back")])
         if k == "D":
             if op.zerodays <= 0:

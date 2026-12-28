@@ -1,6 +1,6 @@
 # P4G3RNET on a Hak5 WiFi Pineapple Pager
 
-**Target:** firmware 2.x. Hak5's [download portal](https://downloads.hak5.org/pineapple/pager) lists 2.1.0 stable (November 24, 2026). This client targets the modern community graphics API; it has not yet been verified on a physical 2.1.0 Pager. Earlier firmware and alternate bootloaders are not supported by this guide.
+**Target:** firmware 2.x. Hak5's [download portal](https://downloads.hak5.org/pineapple/pager) lists 2.1.0 stable (November 24, 2026). This client targets the modern community graphics API; initial physical Pager QA has verified the display, D-pad, key-only login, hold-Red guide and L.O.R.P. wallet over USB Ethernet; the exact firmware version and Wi-Fi compatibility have not yet been verified in the QA record. Earlier firmware and alternate bootloaders are not supported by this guide.
 
 The payload is an SSH terminal, not a server. Start a self-hosted server following the [server project](https://github.com/mikeatx79/P4G3RNET). No BBS password is needed.
 

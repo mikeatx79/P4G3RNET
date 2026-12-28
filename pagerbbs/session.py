@@ -174,10 +174,11 @@ class Session:
         n = min(maximum, max(minimum, 0))
         await self.controls(9004)
         await self.out(label)
+        await self.out("|08Up/Down: amount  Left/Right: step")
         step = 1
         while True:
             await self.raw("\r" + terminal.CLEAR_LINE +
-                           f"{n:,}  +/-{step:,}  L/R step")
+                           f"{n:,}  Step: {step:,}")
             k = await self.read_key()
             if k in (None, keys.ESC):
                 await self.out("")

@@ -229,10 +229,13 @@ def render(p, vt: VT, disconnected=False) -> None:
             while x2 < vt.cols and row[x2][1] == fg and row[x2][2] == bg:
                 run += row[x2][0]
                 x2 += 1
+            selected = fg == 0 and bg == 2
             if bg:
-                p.fill_rect(x * CW, y * CH, len(run) * CW, CH, _rgb(p, bg))
+                background = p.rgb(20, 87, 57) if selected else _rgb(p, bg)
+                p.fill_rect(x * CW, y * CH, len(run) * CW, CH, background)
             if run.strip():
-                draw_text(p, x * CW, y * CH, run, _rgb(p, fg), 2)
+                foreground = p.rgb(225, 255, 232) if selected else _rgb(p, fg)
+                draw_text(p, x * CW, y * CH, run, foreground, 2)
             x = x2
     if disconnected:
         render_controls(p, "EXIT", "EXIT", "")

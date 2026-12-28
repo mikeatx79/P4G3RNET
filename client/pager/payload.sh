@@ -2,7 +2,7 @@
 # Title: P4G3RNET
 # Description: Connect to a self-hosted BBS and play door games
 # Author: Mike
-# Version: 0.1.7-dev
+# Version: 0.1.8-dev
 # Category: games
 # Firmware 2.x: community pagerctl.py and firmware UI takeover commands.
 

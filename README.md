@@ -9,7 +9,7 @@ A free, self-hosted multiplayer BBS and door-game server for the Hak5 WiFi Pinea
 - Community payload library (shared code is text only; review before running) and BBS directory. Automatic federation is planned, not implemented.
 - SQLite persistence, optional key-authenticated SSH and a landscape Pager SSH payload.
 
-**Status:** experimental hobby software. The server can run without a Pager. The client now targets firmware 2.x using community pagerctl.py and the UI takeover interface. Physical firmware 2.1.0 compatibility is not yet verified.
+**Status:** experimental hobby software. The server can run without a Pager. The client now targets firmware 2.x using community pagerctl.py and the UI takeover interface. Initial physical Pager testing has verified framebuffer rendering, key-only SSH login, D-pad navigation into L.O.R.P., credit entry and hold-Red help over USB Ethernet. Wi-Fi operation and full firmware-version compatibility still need a dedicated test.
 
 ## Quick start: host on your own PC, Pi or NAS
 
@@ -99,7 +99,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-Host tests cover the server and client protocol; physical display and button tests still need a Pager. For a no-dependency smoke test, follow the local quick start and log in twice.
+Host tests cover the server and client protocol; the physical Pager has also been exercised over USB Ethernet. Full door-game playthroughs, Wi-Fi and endurance are still under test. For a no-dependency smoke test, follow the local quick start and log in twice.
 
 ## Documentation
 
