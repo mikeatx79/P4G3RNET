@@ -9,3 +9,6 @@
 # Optional: enables the encrypted SSH listener. If not installed, the server
 # still runs telnet and logs that SSH is disabled.
 asyncssh>=2.14 ; python_version >= "3.8"
+
+# IANA timezone data on Windows (other platforms can install if needed).
+tzdata ; sys_platform == "win32"

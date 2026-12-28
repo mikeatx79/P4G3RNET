@@ -5,12 +5,12 @@
 # (e.g. PAGERBBS_TELNET_PORT=2323).
 
 [bbs]
-name = "The Red Pineapple BBS"
+name = "P4G3RNET"
 # Display name of the operator, shown in the daily news byline. Cosmetic only.
-sysop = "Mike"
+sysop = "Sysop"
 # SECURITY: the exact login handle that is granted sysop rights when it
 # registers. Set this to YOUR handle BEFORE opening the board to the public,
-# so a stranger can't claim sysop just by being the first to connect. If left
+# then register that handle privately before letting others connect. If left
 # empty, the first registered user becomes sysop (fine for local/dev only).
 sysop_handle = ""
 # Shown on the login screen and in the daily news byline.
@@ -27,23 +27,20 @@ public_host = ""
 
 [telnet]
 enabled = true
-host = "0.0.0.0"
+host = "127.0.0.1"
 port = 2323
 
 [ssh]
 # SSH needs the optional 'asyncssh' package. If it is not installed the
 # server logs a warning and runs telnet only.
 enabled = true
-host = "0.0.0.0"
+host = "127.0.0.1"
 port = 2222
 # Host key is auto-generated on first run if missing (asyncssh).
 host_key = "ssh_host_key"
-# SSH login is public-key ONLY and only accepts keys already registered to an
-# account — the server verifies you actually hold the private key, so nobody
-# can log in as you by merely offering your public key. First-time users
-# register (and add their key) over telnet, or over SSH after entering a
-# handle. There is deliberately no SSH password prompt; passwords are telnet
-# only. To disable SSH entirely, set enabled = false above.
+# SSH is public-key only. Opt in below to allow new key-only non-admin users.
+# Existing accounts and the configured sysop handle cannot be claimed this way.
+allow_key_registration = false
 
 [security]
 # New-account registration open to anyone who connects.

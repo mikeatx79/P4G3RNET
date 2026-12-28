@@ -236,14 +236,7 @@ async def start_telnet_server(
             await term.close()
             reader_task.cancel()
 
-    # limit= bounds the per-connection read buffer (input-flood protection);
-    # reuse_port lets one process-per-core share the port for scale.
-    try:
-        server = await asyncio.start_server(
-            on_connect, host, port, limit=8192, reuse_port=True
-        )
-    except (OSError, ValueError):
-        # reuse_port unsupported on some platforms; retry without it.
-        server = await asyncio.start_server(on_connect, host, port, limit=8192)
+    # One process owns game presence, throttles and maintenance.
+    server = await asyncio.start_server(on_connect, host, port, limit=8192)
     log.info("telnet listening on %s:%d", host, port)
     return server

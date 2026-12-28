@@ -14,7 +14,7 @@ keywords = ["bbs", "door-games", "telnet", "ssh", "pineapple-pager", "hak5", "lo
 
 # The core server needs no third-party packages (telnet + sqlite3 + tomllib
 # are all stdlib). SSH is an optional extra.
-dependencies = []
+dependencies = ["tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 ssh = ["asyncssh>=2.14"]
@@ -27,6 +27,10 @@ pager-bbs = "pagerbbs.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["pagerbbs*"]
+
+[tool.setuptools.package-data]
+pagerbbs = ["schema.sql"]
+"pagerbbs.doors.lorp" = ["schema.sql"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

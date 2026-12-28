@@ -19,17 +19,21 @@ async def games_menu(s: "Session") -> None:
     doors = s.app.doors.list()
     while True:
         await s.cls()
-        await s.out("|11═══ |15GAMES |11" + "═" * max(0, s.cwidth - 10))
-        await s.out("")
-        if not doors:
-            await s.out("|08No games installed.|07")
-        for i, d in enumerate(doors, 1):
-            await s.out(f"  |14{i}|07) |15{d.title:<26} |08{d.description}")
-        await s.out("")
-        await s.out("  |14Q|07) |15Back to main menu")
-        await s.out("")
-        await s.out("|07Select a game|15: |07", newline=False)
-        k = await s.hotkey()
+        if s.pager_mode:
+            await s.out("|10DOOR GAMES")
+            await s.out("|08Choose a game")
+        else:
+            await s.out("|11═══ |15GAMES |11" + "═" * max(0, s.cwidth - 10))
+            await s.out("")
+            if not doors:
+                await s.out("|08No games installed.|07")
+            for i, d in enumerate(doors, 1):
+                await s.out(f"  |14{i}|07) |15{d.title:<26} |08{d.description}")
+            await s.out("")
+            await s.out("  |14Q|07) |15Back to main menu")
+            await s.out("")
+            await s.out("|07Select a game|15: |07", newline=False)
+        k = await s.choose([(str(i), ("Legend of the Red Pineapple" if d.key == "lorp" else d.title)) for i, d in enumerate(doors, 1)] + [("Q", "Back")], visible=6)
         if k is None or k == "Q" or k == keys.ESC:
             return
         if k.isdigit():
@@ -69,7 +73,7 @@ async def news_screen(s: "Session") -> None:
         await s.out("")
         await s.out("|08[|07N|08]ext day  [|07P|08]rev day  [|07Q|08]uit|07",
                     newline=False)
-        k = await s.hotkey()
+        k = await s.choose([("N", "Next day"), ("P", "Previous day"), ("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k == "N" or k == keys.LEFT:
@@ -93,7 +97,7 @@ async def mail_screen(s: "Session") -> None:
         await s.out("")
         await s.out("|08[|07#|08]read [|07S|08]end [|07C|08]omment-to-sysop "
                     "[|07D|08]elete # [|07Q|08]uit|07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([("S", "Send mail"), ("C", "Comment to sysop"), ("D", "Delete mail"), ("Q", "Back")] + [(str(i), strip_pipes(r["subject"])) for i,r in enumerate(rows,1)])
         if k in ("Q", keys.ESC, None):
             return
         if k == "S":
@@ -101,13 +105,13 @@ async def mail_screen(s: "Session") -> None:
         elif k == "C":
             await _compose_to_sysop(s)
         elif k == "D":
-            num = await s.prompt("\r\n|15Delete which #: |07", maxlen=4)
+            num = (await s.choose([(str(i), strip_pipes(r["subject"])) for i,r in enumerate(rows,1)] + [("Q", "Cancel")]) if s.pager_mode else await s.prompt("\r\n|15Delete which #: |07", maxlen=4))
             if num and num.isdigit() and 1 <= int(num) <= len(rows):
                 await mail.delete(s.db, rows[int(num) - 1]["id"], s.uid)
         elif k and k.isdigit():
             num = k
             # allow multi-digit
-            extra = await s.prompt("", maxlen=4, initial=num) if len(rows) > 9 else num
+            extra = await s.prompt("", maxlen=4, initial=num) if len(rows) > 9 and not s.pager_mode else num
             if extra and extra.isdigit() and 1 <= int(extra) <= len(rows):
                 await _read_mail(s, rows[int(extra) - 1]["id"])
 
@@ -132,7 +136,15 @@ async def _compose_mail(s: "Session") -> None:
     if await s.throttled("mail"):
         return
     await s.out("")
-    to = await s.prompt("|15To (handle): |07", maxlen=16)
+    if s.pager_mode:
+        users = await s.db.fetchall("SELECT handle FROM users WHERE id != ? ORDER BY handle COLLATE NOCASE", (s.uid,))
+        await s.cls()
+        await s.out("|15Send mail to:")
+        to = await s.choose([(u["handle"], u["handle"]) for u in users] + [("", "Cancel")], visible=7)
+        if to == keys.ESC:
+            return
+    else:
+        to = await s.prompt("|15To (handle): |07", maxlen=16)
     if not to:
         return
     target = await accounts.get_by_handle(s.db, to)
@@ -172,7 +184,15 @@ async def page_screen(s: "Session") -> None:
     if await s.throttled("page"):
         return
     await s.out("")
-    to = await s.prompt("|15Page whom (handle): |07", maxlen=16)
+    if s.pager_mode:
+        people = [e.handle for e in s.app.presence.who() if e.handle != s.handle]
+        await s.cls()
+        await s.out("|15Page an online user:")
+        to = await s.choose([(h, h) for h in people] + [("", "Cancel")], visible=7)
+        if to == keys.ESC:
+            return
+    else:
+        to = await s.prompt("|15Page whom (handle): |07", maxlen=16)
     if not to:
         return
     msg = await s.prompt("|15Message: |07", maxlen=120)
@@ -218,7 +238,7 @@ async def account_screen(s: "Session") -> None:
                     "|14Q|07) back")
         await s.out("")
         await s.out("|07Select|15: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([("C", "Toggle color"), ("E", "Charset"), ("K", "SSH keys"), ("T", "Tagline"), ("Q", "Back")] + ([] if s.pager_mode else [("P", "Password")]))
         if k in ("Q", keys.ESC, None):
             return
         if k == "C":
@@ -240,7 +260,7 @@ async def account_screen(s: "Session") -> None:
 async def _charset_menu(s: "Session") -> None:
     await s.out("\r\n|08Charset: |14U|07)tf-8  |14C|07)p437  |14A|07)scii : |07",
                 newline=False)
-    k = await s.hotkey()
+    k = await s.choose([("U", "UTF-8"), ("C", "CP437"), ("A", "ASCII")])
     mapping = {"U": "utf-8", "C": "cp437", "A": "ascii"}
     if k in mapping:
         s.term.encoding = mapping[k]
@@ -271,7 +291,7 @@ async def _keys_menu(s: "Session") -> None:
     if not ks:
         await s.out("  |08(none)|07")
     await s.out("")
-    if await s.confirm("Paste a public key to add one?", default=False):
+    if not s.pager_mode and await s.confirm("Paste a public key to add one?", default=False):
         line = await s.prompt("|15key: |07", maxlen=1024)
         if line:
             ok = await accounts.add_pubkey(s.db, s.uid, line)
@@ -329,7 +349,7 @@ async def boards_screen(s: "Session") -> None:
                         f"|07({n})")
         await s.out("")
         await s.out("|08Pick an area number, or |07Q|08 to quit|07: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([(str(i), a["name"]) for i,a in enumerate(rows,1)] + [("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k.isdigit() and 1 <= int(k) <= len(rows):
@@ -350,14 +370,14 @@ async def _board_area(s: "Session", area) -> None:
                         f"{re_}{strip_pipes(m_['subject'])[:44]}")
         await s.out("")
         await s.out("|08[|07#|08]read  [|07P|08]ost  [|07Q|08]uit|07: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([("P", "Post"), ("Q", "Back")] + [(str(i), strip_pipes(m["subject"])) for i,m in enumerate(msgs,1)])
         if k in ("Q", keys.ESC, None):
             return
         if k == "P":
             await _board_post(s, area, None)
         elif k.isdigit():
             num = k
-            if len(msgs) > 9:
+            if len(msgs) > 9 and not s.pager_mode:
                 num = await s.prompt("", maxlen=3, initial=k) or k
             if num.isdigit() and 1 <= int(num) <= len(msgs):
                 await _board_read(s, area, msgs[int(num) - 1])
@@ -373,7 +393,7 @@ async def _board_read(s: "Session", area, m_) -> None:
         await s.out("|07" + strip_pipes(line))
     await s.hr()
     await s.out("|08[|07R|08]eply  [|07Q|08]uit|07: |07", newline=False)
-    k = await s.hotkey()
+    k = await s.choose([("R", "Reply"), ("Q", "Back")])
     if k == "R":
         await _board_post(s, area, m_)
 
@@ -414,11 +434,14 @@ async def chat_screen(s: "Session") -> None:
     await s.out("|11═══ |15CHAT |11" + "═" * max(0, s.cwidth - 9))
     others = [e.handle for e in s.app.presence.chat_members()]
     await s.out(f"|08In the room: |07{', '.join(others) if others else '(just you)'}")
-    await s.out("|08Type and press Enter to send. |07/q|08 to leave.|07")
+    await s.controls(9005)
+    await s.out("|08Red: leave    Green: compose" if s.pager_mode else "|08Type and press Enter to send. |07/q|08 to leave.|07")
     await s.hr()
     s.app.presence.join_chat(s.online)
     buf: list[str] = []
-    await s.raw("> ")
+    composing = not s.pager_mode
+    if composing:
+        await s.raw("> ")
     try:
         while True:
             # show any incoming lines without losing the current input
@@ -430,12 +453,25 @@ async def chat_screen(s: "Session") -> None:
                     break
                 await s.out("\r" + line)
                 drained = True
-            if drained:
+            if drained and composing:
                 await s.raw("> " + "".join(buf))
             k = await s.read_key(timeout=0.5)
             if k is None:
                 if s.term.closed:
                     break
+                continue
+            if s.pager_mode and k == keys.ESC:
+                if composing:
+                    composing = False
+                    buf = []
+                    await s.raw("\x1b[?9001l")
+                    await s.out("\r\n|08Red: leave    Green: compose")
+                    continue
+                break
+            if s.pager_mode and not composing:
+                if k == keys.ENTER:
+                    composing = True
+                    await s.raw("\r\n> \x1b[?9001h")
                 continue
             if k == keys.ENTER:
                 text = "".join(buf).strip()
@@ -445,7 +481,12 @@ async def chat_screen(s: "Session") -> None:
                     break
                 if text:
                     s.app.presence.say_chat(s.online, text)
-                await s.raw("> ")
+                if s.pager_mode:
+                    composing = False
+                    await s.raw("\x1b[?9001l")
+                    await s.out("|08Red: leave    Green: compose")
+                else:
+                    await s.raw("> ")
             elif k == keys.BACKSPACE:
                 if buf:
                     buf.pop()
@@ -454,6 +495,8 @@ async def chat_screen(s: "Session") -> None:
                 buf.append(k)
                 await s.raw(k)
     finally:
+        if s.pager_mode:
+            await s.raw("\x1b[?9001l")
         s.app.presence.leave_chat(s.online)
     await s.out("\r\n|08Left the chat.|07")
 
@@ -492,7 +535,7 @@ async def bulletins_screen(s: "Session") -> None:
         is_sysop = bool(s.user and s.user.get("is_sysop"))
         extra = "  [|07A|08]dd (sysop)" if is_sysop else ""
         await s.out(f"|08[|07#|08]read  [|07Q|08]uit{extra}|07: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([(str(i), strip_pipes(b["title"])) for i,b in enumerate(rows,1)] + ([("A", "Add")] if is_sysop else []) + [("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k == "A" and is_sysop:
@@ -540,7 +583,7 @@ async def payloads_screen(s: "Session") -> None:
         await s.out("")
         await s.out("|08[|07#|08]browse category  [|07P|08]ublish  [|07R|08]ecent  "
                     "[|07Q|08]uit|07: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([(str(i), cat) for i,cat in enumerate(cats,1)] + [("P", "Publish"), ("R", "Recent"), ("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k == "P":
@@ -565,12 +608,12 @@ async def _payload_list(s: "Session", rows, title: str) -> None:
                         f"|07{p['downloads']}dl")
         await s.out("")
         await s.out("|08[|07#|08]view  [|07Q|08]uit|07: |07", newline=False)
-        k = await s.hotkey()
+        k = await s.choose([(str(i), strip_pipes(p["name"])) for i,p in enumerate(rows,1)] + [("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k and k.isdigit():
             num = k
-            if len(rows) > 9:
+            if len(rows) > 9 and not s.pager_mode:
                 num = await s.prompt("", maxlen=3, initial=k) or k
             if num.isdigit() and 1 <= int(num) <= len(rows):
                 await _payload_view(s, rows[int(num) - 1]["id"])
@@ -611,7 +654,7 @@ async def _payload_publish(s: "Session") -> None:
         return
     await s.out("|08Category: " + "  ".join(
         f"|14{i}|07){c}" for i, c in enumerate(payloadlib.CATEGORIES, 1)))
-    ck = await s.hotkey()
+    ck = await s.choose([(str(i), cat) for i,cat in enumerate(payloadlib.CATEGORIES,1)])
     cat = "general"
     if ck and ck.isdigit() and 1 <= int(ck) <= len(payloadlib.CATEGORIES):
         cat = payloadlib.CATEGORIES[int(ck) - 1]
@@ -651,7 +694,7 @@ async def directory_screen(s: "Session") -> None:
         await s.out("")
         await s.out("|08[|07#|08]details  [|07A|08]dd a board  [|07Q|08]uit|07: |07",
                     newline=False)
-        k = await s.hotkey()
+        k = await s.choose([(str(i), strip_pipes(b["name"])) for i,b in enumerate(rows,1)] + [("A", "Add board"), ("Q", "Back")])
         if k in ("Q", keys.ESC, None):
             return
         if k == "A":
@@ -693,3 +736,26 @@ async def _directory_add(s: "Session") -> None:
     await s.out("|10Added to the network directory.|07" if ok
                 else "|12That host:port is already listed.|07")
     await s.pause()
+
+async def help_screen(s):
+    await s.cls()
+    if s.pager_mode:
+        for line in ("P4G3RNET HELP", "D-pad moves; Green selects.", "Red goes back.", "Hold Red for the local guide.", "Text keyboard opens only for text.", "SSH key signs you in automatically.", "L.O.R.P. > Camp > Field Guide."):
+            await s.out(line)
+        await s.pause("Green: return")
+        return
+    await s.out("|14P4G3RNET - GETTING STARTED|07")
+    await s.out("This is a classic BBS: a shared world of doors, mail and boards.")
+    await s.out("Start with Games > Legend of the Red Pineapple (L.O.R.P.).")
+    await s.out("Pick a class, explore the Grid, bank credits, buy gear and rank up.")
+    await s.out("Daily turns reset; come back tomorrow. All credits are virtual.")
+    await s.out("")
+    await s.out("|10PAGER CONTROLS|07")
+    await s.out("D-pad cycles options. Green selects/continues. Red backs out.")
+    await s.out("Hold Red to open the local guide.")
+    await s.out("In keyboard: arrows move, Green types, Red cancels.")
+    await s.out("Select Enter to submit, Del to delete.")
+    await s.out("For classic terminal users, type the highlighted hotkey.")
+    await s.out("Telnet is plaintext: use a unique password and trusted LAN.")
+    await s.pause("Press Green / any key to go back...")
+

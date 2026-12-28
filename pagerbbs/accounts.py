@@ -165,3 +165,25 @@ async def list_pubkeys(db: Database, user_id: int) -> list[sqlite3.Row]:
     return await db.fetchall(
         "SELECT * FROM user_keys WHERE user_id = ? ORDER BY added_at", (user_id,)
     )
+
+
+async def enroll_key(db: Database, handle: str, line: str, *, width: int, height: int) -> int | None:
+    """Atomically create a non-admin key-only account; never bind existing users."""
+    parsed = _split_pubkey_line(line)
+    if not parsed or validate_handle(handle):
+        return None
+    algo, keydata, comment = parsed
+    def insert(conn):
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO users (handle, is_sysop, charset, width, height, use_color, created_at, logins) "
+                "VALUES (?, 0, 'utf-8', ?, ?, 1, ?, 0)", (handle, width, height, _now()))
+            uid = cur.lastrowid
+            conn.execute(
+                "INSERT INTO user_keys (user_id, algo, keydata, comment, added_at) VALUES (?, ?, ?, ?, ?)",
+                (uid, algo, keydata, comment, _now()))
+            return uid
+    try:
+        return await db.transaction(insert)
+    except sqlite3.IntegrityError:
+        return None

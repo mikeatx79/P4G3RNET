@@ -8,7 +8,7 @@ Date labels use *local* time (per the config timezone) so a bulletin dated
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .db import Database
@@ -18,7 +18,7 @@ def local_day(tz: str) -> str:
     try:
         return datetime.now(ZoneInfo(tz)).strftime("%Y-%m-%d")
     except Exception:
-        return date.today().strftime("%Y-%m-%d")
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
 def _now() -> str:

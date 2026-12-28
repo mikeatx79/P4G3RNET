@@ -1,7 +1,7 @@
 # Security policy
 
-Pager BBS is an internet-facing, multi-user text server. This is how it's built
-to be safe, what to watch, and how to report problems.
+P4G3RNET is an experimental multi-user BBS intended for trusted private networks.
+This describes the implemented defenses and known limitations; not an independent security audit.
 
 ## Reporting a vulnerability
 
@@ -11,19 +11,19 @@ confirm, fix, and credit you if you'd like.
 
 ## Threat model
 
-The server faces the open internet and untrusted, possibly hostile users, and it
-lets users share payloads (code) and post text other users see. Assume every
+Even on a private network, clients may be untrusted and may share payloads (code)
+and post text other users see. Assume every
 connected user and every remote board (once federation exists) is adversarial.
 
-## What's protected
+## Implemented defenses
 
-- **No code execution from the network.** The server never runs user content.
+- **Shared content is not intentionally executed.** The server never runs user content.
   Shared payloads are stored and displayed as text only; nothing is executed
   server-side. All SQL is parameterized (no injection). No `eval`/`exec`/shell.
 - **Passwords** are hashed with `scrypt` (memory-hard), hashed off the event
   loop, and are at least 8 characters. They are entered over telnet only.
-- **SSH is public-key only, and only accepts keys already registered to an
-  account.** Returning `True` for a registered key makes `asyncssh` demand and
+- **SSH is public-key only.** By default only registered keys are allowed;
+  opt-in key registration admits signed new keys for non-admin signup only. Returning `True` for a registered key makes `asyncssh` demand and
   verify the client's signature (proof of private-key possession) before the
   session starts — so an attacker who merely *offers* someone's public key (a
   public value) cannot impersonate them. There is no SSH password or
@@ -36,13 +36,14 @@ connected user and every remote board (once federation exists) is adversarial.
   content writes (mail, board posts, payloads, one-liners, directory entries,
   pages). One live session per account is enforced, closing a concurrent-login
   race that could otherwise duplicate game turns or credits.
-- **Sysop can't be seized.** Set `[bbs] sysop_handle` to your handle before
+- **Sysop bootstrap.** Set `[bbs] sysop_handle` to your handle before
   going public and only that handle is granted sysop on registration; otherwise
-  the first registrant is sysop (local/dev convenience).
+  the first registrant is sysop (local/dev convenience). Register privately before
+  allowing any other clients: an unregistered handle does not prove ownership.
 - **Input-flood / DoS**: bounded read buffers, a capped per-session keystroke
   queue (excess dropped), a bounded telnet subnegotiation buffer, idle-timeout
   disconnects, and line-length limits.
-- **Terminal-escape injection** is prevented: the line editor accepts only
+- **Terminal-escape filtering:** the line editor accepts only
   printable characters (no raw control/ESC or C1 bytes), and user-authored text
   has BBS color codes stripped before it's shown to other users (including
   taglines, board/mail bodies, payload metadata, and directory listings).
@@ -56,16 +57,13 @@ connected user and every remote board (once federation exists) is adversarial.
 
 - **Payloads are user-submitted code.** The UI warns readers to review before
   running. Never run a downloaded payload on a device you care about without
-  reading it. The server is safe because it never executes them; the risk is
-  entirely on the human who copies one to their Pager.
-- **SSH is key-only and registered-keys-only.** A new user can't reach a shell
-  by SSH at all until their key is registered — they register over telnet, then
-  add their public key in Account → SSH keys. After that, SSH verifies the key's
-  signature and auto-logs them in. The SSH-provided username is treated as
+  reading it. The server stores shared payloads as text; executing them on a Pager is a
+  separate trust decision.
+- **SSH is key-only.** Existing keys auto-login regardless of username. With explicit `allow_key_registration`, an unknown key may create only a new, non-admin user after signature verification; account and reserved-handle collisions are rejected atomically. The SSH-provided username is treated as
   untrusted and sanitized before display (it's only a prefill hint).
-- **Run behind the two firewall layers on cloud VMs** (see
-  `docs/deployment.md`), keep the host SSH (port 22) key-only and separate from
-  the BBS ports, and enable `unattended-upgrades` + `fail2ban`.
+- **LAN-only by default.** Telnet transmits credentials and messages in plaintext.
+  Do not publicly expose or forward TCP 2323. Use a unique BBS password and a
+  trusted private LAN. No independent internet-facing security audit is claimed.
 - **The Pager is a client, not a host** — run the server on a small VM/box, not
   on the Pager.
 

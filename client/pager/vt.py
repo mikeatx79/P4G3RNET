@@ -10,6 +10,8 @@ Colours are stored as (index 0..15, bg 0..7). The renderer maps them to RGB.
 
 from __future__ import annotations
 
+import codecs
+
 DEFAULT_FG = 7
 DEFAULT_BG = 0
 
@@ -34,8 +36,11 @@ class VT:
         self.bg = DEFAULT_BG
         self.bold = False
         self.dirty = True
+        self.text_entry = False
+        self.controls = 9002  # default menu; old servers remain usable
         self._blank()
-        self._buf = bytearray()
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self._pending = ""
 
     def _blank(self) -> None:
         self.grid = [[(" ", DEFAULT_FG, DEFAULT_BG) for _ in range(self.cols)]
@@ -44,9 +49,8 @@ class VT:
     # -- feeding bytes -----------------------------------------------------
 
     def feed(self, data: bytes) -> None:
-        self._buf.extend(data)
-        text = self._buf.decode("utf-8", "replace")
-        self._buf.clear()
+        text = self._pending + self._decoder.decode(data)
+        self._pending = ""
         i = 0
         n = len(text)
         while i < n:
@@ -61,7 +65,7 @@ class VT:
             i += 1
         if i < n:
             # re-buffer the unconsumed tail (e.g. a split escape sequence)
-            self._buf.extend(text[i:].encode("utf-8", "replace"))
+            self._pending = text[i:]
         self.dirty = True
 
     def _putc(self, ch: str) -> None:
@@ -108,6 +112,14 @@ class VT:
         return 2  # unknown 2-char escape; skip
 
     def _csi(self, params: str, final: str) -> None:
+        # Private P4G3RNET mode: server is waiting for actual text, not a menu.
+        if params == "?9001" and final in ("h", "l"):
+            self.text_entry = final == "h"
+            return
+        # Private, bounded control profiles (not arbitrary remote footer text).
+        if final == "h" and params in {"?9002", "?9003", "?9004", "?9005", "?9006", "?9007"}:
+            self.controls = int(params[1:])
+            return
         nums = [int(x) for x in params.split(";") if x.isdigit()] if params else []
         if final == "H" or final == "f":
             row = (nums[0] if len(nums) > 0 else 1) - 1
@@ -157,3 +169,4 @@ class VT:
                 self.bg = _SGR_FG[c - 10]
             elif 90 <= c <= 97:
                 self.fg = _SGR_FG[c - 60] + 8
+

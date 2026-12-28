@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 from . import news
@@ -20,14 +20,15 @@ log = logging.getLogger(__name__)
 _LAST_RESET_KEY = "scheduler.last_reset_day"
 
 
-def _tz(app) -> ZoneInfo:
+def _tz(app) -> tzinfo:
     try:
         return ZoneInfo(app.config.maintenance.timezone)
     except Exception:
-        return ZoneInfo("UTC")
+        log.warning("Timezone %s unavailable; using UTC (install tzdata for local time)", app.config.maintenance.timezone)
+        return timezone.utc
 
 
-def seconds_until_next(hhmm: str, tz: ZoneInfo) -> float:
+def seconds_until_next(hhmm: str, tz: tzinfo) -> float:
     try:
         hh, mm = (int(x) for x in hhmm.split(":"))
     except Exception:

@@ -188,6 +188,7 @@ class App:
                         cfg.ssh.host, cfg.ssh.port,
                         str(cfg.ssh_host_key_path), self._handle,
                         self.key_registered, cfg.security.per_ip_conn_limit,
+                        allow_registration=(cfg.ssh.allow_key_registration and cfg.security.open_registration),
                     )
                 )
             else:

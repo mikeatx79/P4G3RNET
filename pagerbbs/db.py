@@ -10,7 +10,7 @@ This is deliberately a *thin* generic layer (execute / fetchone / fetchall /
 executemany). Domain queries live in ``accounts.py``, ``mail.py``, ``news.py``,
 and the door modules. Keeping all SQL behind this seam is what makes the
 documented migration to PostgreSQL (for multi-host scale) mechanical rather
-than a rewrite — see ``docs/deployment.md``.
+than a rewrite - see ``docs/deployment.md``.
 """
 
 from __future__ import annotations
@@ -70,6 +70,11 @@ class Database:
     async def apply_schema_file(self, path: str | Path) -> None:
         text = Path(path).read_text(encoding="utf-8")
         await self.apply_schema(text)
+
+    async def transaction(self, callback):
+        """Serialize a callback which owns its SQLite transaction."""
+        async with self._lock:
+            return await asyncio.to_thread(callback, self._c)
 
     # -- queries -----------------------------------------------------------
 

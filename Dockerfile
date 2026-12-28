@@ -4,7 +4,7 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # SSH transport dependency (telnet needs nothing beyond stdlib).
-RUN pip install --no-cache-dir "asyncssh>=2.14"
+RUN pip install --no-cache-dir "asyncssh>=2.14" tzdata
 
 COPY pagerbbs ./pagerbbs
 

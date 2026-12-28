@@ -88,8 +88,14 @@ class Session:
                                 title=title):
             await self.out(row)
 
+    async def controls(self, profile: int) -> None:
+        """Select a fixed Pager footer profile, never sent to desktop terminals."""
+        if self.pager_mode:
+            await self.raw(f"\x1b[?{profile}h")
+
     async def pause(self, msg: str = "Press any key to continue...") -> None:
-        await self.out("|08" + msg, newline=False)
+        await self.controls(9003)
+        await self.out("|08" + ("Press any button to continue." if self.pager_mode else msg), newline=False)
         await self.read_key()
         await self.out("")
 
@@ -110,6 +116,83 @@ class Session:
             return k.upper()
         return k  # special token (ENTER, UP, ...)
 
+    @property
+    def pager_mode(self) -> bool:
+        return self.term.term_type.lower() == "p4g3rnet"
+
+    async def choose(self, options, default=None, *, visible=3, controls=9002):
+        """Desktop hotkeys remain unchanged; Pager uses a six-button selector."""
+        if not self.pager_mode:
+            return await self.hotkey()
+        options = list(options)
+        if not options:
+            return None
+        await self.controls(controls)
+        await self.raw("\r\n")
+        selected = next((i for i, (key, _) in enumerate(options)
+                         if key == default), 0)
+        visible = max(1, min(visible, 7, len(options)))
+        first = True
+        while True:
+            key, label = options[selected]
+            if not first:
+                await self.raw(f"\x1b[{visible + 1}A")
+            first = False
+            start = min(max(0, selected - visible // 2), max(0, len(options) - visible))
+            for i in range(start, start + visible):
+                line = ""
+                if i < len(options):
+                    line = ("> " if i == selected else "  ") + options[i][1]
+                await self.raw("\r" + terminal.CLEAR_LINE)
+                if i == selected and self.use_color:
+                    await self.raw("\x1b[42;30m" + line[:self.cwidth].ljust(self.cwidth) + RESET + "\r\n")
+                else:
+                    await self.out("|07" + line[:self.cwidth])
+            await self.raw("\r" + terminal.CLEAR_LINE)
+            await self.out(f"|08{selected + 1}/{len(options)}")
+            pressed = await self.hotkey()
+            if pressed in (None, keys.ESC):
+                await self.out("")
+                return pressed
+            if pressed in (keys.UP, keys.LEFT):
+                selected = (selected - 1) % len(options)
+            elif pressed in (keys.DOWN, keys.RIGHT):
+                selected = (selected + 1) % len(options)
+            elif pressed == keys.ENTER:
+                await self.out("")
+                return key
+            elif any(pressed == k for k, _ in options):
+                await self.out("")
+                return pressed
+
+    async def number_choice(self, label, minimum, maximum, maxlen=10):
+        """Adjust values with arrows; keyboard terminals keep the line editor."""
+        if not self.pager_mode:
+            return await self.prompt(label, maxlen=maxlen)
+        if maximum < minimum:
+            return None
+        n = min(maximum, max(minimum, 0))
+        await self.controls(9004)
+        await self.out(label)
+        await self.out("|08Up/Down: amount  Left/Right: step")
+        step = 1
+        while True:
+            await self.raw("\r" + terminal.CLEAR_LINE +
+                           f"{n:,}  Step: {step:,}")
+            k = await self.read_key()
+            if k in (None, keys.ESC):
+                await self.out("")
+                return None
+            if k == keys.ENTER:
+                await self.out("")
+                return str(n)
+            if k == keys.RIGHT:
+                step = min(10 ** max(0, len(str(maximum - minimum)) - 1), step * 10)
+            elif k == keys.LEFT:
+                step = max(1, step // 10)
+            elif k in (keys.UP, keys.DOWN):
+                n = min(maximum, max(minimum, n + (step if k == keys.UP else -step)))
+
     async def prompt(self, label: str = "", *, hidden: bool = False,
                      maxlen: int = 64, initial: str = "") -> str | None:
         """Line editor with echo and backspace. Returns None on disconnect."""
@@ -118,33 +201,39 @@ class Session:
         buf: list[str] = list(initial)
         if initial:
             await self.raw("*" * len(initial) if hidden else initial)
-        while True:
-            k = await self.read_key()
-            if k is None:
-                return None
-            if k == keys.ENTER:
-                await self.raw("\r\n")
-                return "".join(buf).strip()
-            if k == keys.BACKSPACE:
-                if buf:
-                    buf.pop()
-                    await self.raw("\b \b")
-                continue
-            if k in (keys.CTRL_C, keys.CTRL_D):
-                return None
-            if len(k) == 1 and k >= " " and not (0x80 <= ord(k) <= 0x9F):
-                # printable only; also reject C1 controls (U+0080-U+009F), which
-                # some terminals treat as 8-bit escapes
-                if len(buf) >= maxlen:
+        if self.pager_mode:
+            await self.raw("\x1b[?9001h")
+        try:
+            while True:
+                k = await self.read_key()
+                if k is None:
+                    return None
+                if k == keys.ENTER:
+                    await self.raw("\r\n")
+                    return "".join(buf).strip()
+                if k == keys.BACKSPACE:
+                    if buf:
+                        buf.pop()
+                        await self.raw("\b \b")
                     continue
-                buf.append(k)
-                await self.raw("*" if hidden else k)
+                if k in (keys.CTRL_C, keys.CTRL_D) or (self.pager_mode and k == keys.ESC):
+                    return None
+                if len(k) == 1 and k >= " " and not (0x80 <= ord(k) <= 0x9F):
+                    # printable only; also reject C1 controls (U+0080-U+009F), which
+                    # some terminals treat as 8-bit escapes
+                    if len(buf) >= maxlen:
+                        continue
+                    buf.append(k)
+                    await self.raw("*" if hidden else k)
+        finally:
+            if self.pager_mode:
+                await self.raw("\x1b[?9001l")
         # unreachable
 
     async def confirm(self, label: str, default: bool = False) -> bool:
-        suffix = " [Y/n] " if default else " [y/N] "
+        suffix = "" if self.pager_mode else (" [Y/n] " if default else " [y/N] ")
         await self.out(label + "|15" + suffix, newline=False)
-        k = await self.hotkey()
+        k = await self.choose([("Y", "Yes"), ("N", "No")], default="Y" if default else "N", controls=9007)
         await self.out("")
         if k is None:
             return False
@@ -218,6 +307,25 @@ class Session:
                 await accounts.record_login(self.db, self.uid)
                 await self.out(f"|10Key recognized. Welcome back, |15{self.handle}|10!")
                 return True
+
+            # A signed but unfamiliar key may create an account, never claim
+            # an existing handle or a configured administrator identity.
+            if not (self.config.ssh.allow_key_registration and self.config.security.open_registration):
+                await self.out("|12Key not registered. Contact the sysop.")
+                return False
+            handle = getattr(self.term, "username_hint", "").strip()
+            if (accounts.validate_handle(handle) or
+                    handle.casefold() == self.config.bbs.sysop_handle.strip().casefold()):
+                await self.out("|12Choose a different handle in server.conf.")
+                return False
+            uid = await accounts.enroll_key(self.db, handle, pubkey, width=self.width, height=self.term.height)
+            if uid is None:
+                await self.out("|12Handle or key already in use. No account changed.")
+                return False
+            self.user = dict(await accounts.get_by_id(self.db, uid))
+            await accounts.record_login(self.db, uid)
+            await self.out(f"|10Key registered. Welcome, |15{self.handle}|10!")
+            return True
 
         ip = self.term.remote_ip
         if self.app.auth_limiter.blocked(ip):
@@ -339,6 +447,8 @@ class Session:
             self.term.encoding = cs
 
     async def _post_login(self) -> None:
+        if self.pager_mode:
+            return  # go straight to the BBS main menu
         await self.cls()
         n_unread = await mail.unread_count(self.db, self.uid)
         online = self.app.presence.count()
@@ -365,7 +475,12 @@ class Session:
                 break
             await self._deliver_pages()
             await self._draw_menu()
-            key = await self.hotkey()
+            key = await self.choose([(k, label) for k, label in (
+                ("G", "Games"), ("F", "Payload library"), ("D", "BBS network"),
+                ("B", "Message boards"), ("C", "Chat"), ("N", "News"),
+                ("I", "Bulletins"), ("M", "Mail"), ("W", "Who's online"),
+                ("U", "User list"), ("P", "Page"), ("O", "One-liners"),
+                ("A", "Account"), ("H", "Help"), ("Q", "Quit"))], visible=7)
             if key is None:
                 if not self.term.closed:
                     await self.out("\r\n|08Idle/timed out. Goodbye!|07")
@@ -401,12 +516,19 @@ class Session:
                 await screens.oneliner_screen(self)
             elif key == "A":
                 await screens.account_screen(self)
+            elif key == "H":
+                await screens.help_screen(self)
 
     async def _draw_menu(self) -> None:
         await self.cls()
         cfg = self.config.bbs
         n_unread = await mail.unread_count(self.db, self.uid)
         online = self.app.presence.count()
+        if self.pager_mode:
+            await self.out("|10P4G3RNET")
+            await self.out(f"|15{self.handle} |08 Online:{online} Mail:{n_unread}")
+            await self.out("|08MAIN MENU")
+            return
         await self.out(f"|11╔═ |15{cfg.name} |11" + "═" * max(0, self.cwidth - len(cfg.name) - 4))
         await self.out("|11║")
         items = [
@@ -423,6 +545,7 @@ class Session:
             ("P", "Page", "send a live line to a user"),
             ("O", "One-liners", "the graffiti wall"),
             ("A", "Account", "settings, terminal, SSH keys"),
+            ("H", "Help", "controls & getting started"),
             ("Q", "Quit", "log off"),
         ]
         for k, name, desc in items:

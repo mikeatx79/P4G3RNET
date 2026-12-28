@@ -1,4 +1,28 @@
-# Changelog — Pager BBS
+# Changelog
+
+## Unreleased — Pager SSH and readability
+
+- Launch directly into the main BBS menu (no startup help or keyboard). Use Green/Red and named arrows on screen, highlight menu choices, show seven main destinations, open help only on hold Red, and open text entry only for actual text prompts.
+
+- Pager uses stock OpenSSH and persistent key-only identity; pinned host verification, no BBS password.
+- Opt-in, atomic SSH enrollment for new non-admin accounts; no claiming existing handles.
+- Double-size 40x13 terminal; full-screen optional keyboard and native first-run handle picker.
+- Large three-row D-pad menus, compact L.O.R.P. camp, paginated field guide.
+
+— Pager BBS
+
+## Unreleased — 2026-12-27
+
+- Add local on-device help pages visible at startup and accessible by holding Red; open keyboard without the power button. Keep an always-visible controls footer.
+- Report P4G3RNET terminal type to the server, add explicit six-button selectors to the BBS main menu and flagship L.O.R.P. game, including confirmations, target and amount selection. Keep conventional desktop hotkeys.
+- Add BBS Help menu and regression coverage; hardware validation remains pending.
+
+- Bundle the pinned MIT pagerctl.py dependency and licenses; add a reproducible source-only standard Games payload ZIP/folder builder. The client launches as P4G3RNET with no hard-coded live BBS endpoint. Document intended Hak5 submission and optional hub without claiming federation interoperability.
+
+- P4G3RNET branding, free local and Docker hosting, private-network defaults.
+- Pager 2.x UI takeover/release and pinned community Python graphics dependency; hardware validation pending.
+- Corrected USB address, negotiation-only TCP EOF handling, fixed cell rendering, UTF-8 buffering, keyboard controls, and root-safe config parsing.
+- Windows timezone fallback, SQL package data, Docker config/persistence and single-process listener fixes.
 
 All notable changes are recorded here.
 

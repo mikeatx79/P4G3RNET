@@ -27,3 +27,7 @@ dist/
 # OS / editor
 .DS_Store
 *.swp
+
+# Local Pager client configuration
+server.conf
+/pagerctl.py

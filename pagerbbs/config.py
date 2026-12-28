@@ -22,7 +22,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class BBSConfig:
-    name: str = "Pager BBS"
+    name: str = "P4G3RNET"
     sysop: str = "sysop"
     tagline: str = "Door games for your pocket."
     data_dir: str = "data"
@@ -32,7 +32,7 @@ class BBSConfig:
     # itself in the BBS network directory so travelers can find it.
     public_host: str = ""
     # Handle that becomes sysop on registration. Set this to YOUR handle before
-    # opening a public board, so "first caller" can't seize sysop. If empty,
+    # allowing other clients, then register it privately. If empty,
     # the first registered user becomes sysop (fine for local/dev).
     sysop_handle: str = ""
 
@@ -40,21 +40,18 @@ class BBSConfig:
 @dataclass(frozen=True)
 class TelnetConfig:
     enabled: bool = True
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 2323
 
 
 @dataclass(frozen=True)
 class SSHConfig:
     enabled: bool = True
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 2222
     host_key: str = "ssh_host_key"
-    # NOTE: SSH is public-key ONLY, and only accepts keys already registered to
-    # an account (so the server verifies possession, preventing impersonation
-    # by merely *offering* someone's public key). Passwords are entered over
-    # telnet only. There is deliberately no SSH password/keyboard-interactive
-    # path, so there are no auth-method toggles here.
+    # Opt-in: new, signature-verified public keys may create non-admin accounts.
+    allow_key_registration: bool = False
 
 
 @dataclass(frozen=True)

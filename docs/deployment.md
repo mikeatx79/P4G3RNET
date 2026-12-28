@@ -1,131 +1,43 @@
-# Pager BBS — deployment & operations
+# Self-hosting and operations
 
-A BBS is a **long-lived, stateful TCP service**, so "serverless" (Lambda / scale
--to-zero) does not fit — telnet/SSH sessions stay open. Run it on a small
-**always-on VM**. The recommended, genuinely-free host is **Oracle Cloud Always
-Free (Arm)**. This guide covers that, alternatives, running it reliably, and
-scaling.
+P4G3RNET is a long-lived stateful TCP service. GitHub Pages can serve docs, not live Telnet or SSH. Use existing equipment; no paid cloud service or payment-enabled account is required.
 
-> Capacity: a turn-based text BBS is mostly-idle sockets, so a single small VM
-> serves a **low-thousands of concurrent users**; see "Scaling" below.
+Follow the [root README](../README.md) for native Python and Docker. A spare PC, Linux machine, NAS with container support or Raspberry Pi is suitable for testing. Capacity has not been benchmarked.
 
-## 1. Oracle Cloud Always Free (recommended)
+Keep the default loopback addresses during private sysop account setup. Then bind to a specific private LAN address, and restrict firewall access to the private subnet. Do not port-forward TCP 2323; Pager Telnet is plaintext. Desktop SSH TCP 2222 requires prior public key registration and host key verification.
 
-Always-Free Arm allowance (as of 2026-06-15, Oracle **halved** it): **2 OCPU /
-12 GB RAM** total (was 4/24), 200 GB block storage, 10 TB/mo egress. Plenty for
-a BBS.
+## Native service (optional)
 
-Two gotchas:
-- **Idle reclamation.** Oracle may reclaim an idle Always-Free VM (7-day P95 CPU
-  <20%). A quiet BBS can trip this — **upgrade the account to Pay-As-You-Go**
-  (you still pay nothing within the free caps) to be exempt.
-- **"Out of host capacity."** Arm capacity is often exhausted in busy regions;
-  pick a quieter home region or retry.
+On Linux, after preparing a checkout and configuration, you may run a dedicated unprivileged service. Example systemd unit — adapt paths/account to your installation:
 
-Create the VM:
-1. Console → Compute → Instances → Create. Shape **VM.Standard.A1.Flex**, 2
-   OCPU / 12 GB (look for the "Always Free-eligible" tag). Image: Ubuntu 24.04
-   (aarch64). Assign a public IPv4. Upload your SSH public key.
-2. SSH in: `ssh ubuntu@<PUBLIC_IP>`.
-
-**Open the port in BOTH firewall layers** (missing either fails silently). Say
-telnet 2323 + ssh 2222:
-
-VCN Security List (console) → Add Ingress Rules: source `0.0.0.0/0`, TCP, dest
-port `2323` (and a second for `2222`).
-
-OS firewall (Oracle Ubuntu images default-deny via iptables):
-```bash
-sudo iptables -I INPUT -p tcp --dport 2323 -j ACCEPT
-sudo iptables -I INPUT -p tcp --dport 2222 -j ACCEPT
-sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save
-```
-(Oracle Linux instead uses firewalld: `sudo firewall-cmd --permanent
---add-port=2323/tcp --add-port=2222/tcp && sudo firewall-cmd --reload`.)
-
-Verify from your laptop: `nc -vz <PUBLIC_IP> 2323`.
-
-## 2. Alternatives
-
-- **Google Cloud e2-micro** always-free (us-west1/central1/east1), 1 GB RAM —
-  fine for a small board; simpler firewall (VPC rule only).
-- **fly.io** — no longer free; a 256 MB always-on machine is ~$2–5/mo (don't
-  enable scale-to-zero; a raw TCP listener can't cold-start).
-- **Self-host at home** — avoid: CGNAT/dynamic IP/exposing your LAN; if you must,
-  use a cheap VPS + WireGuard reverse tunnel (at which point just use the VPS).
-
-## 3. Run it
-
-### Docker (simplest)
-```bash
-git clone <repo> && cd pager-bbs
-docker compose up -d        # builds, runs telnet :2323 + ssh :2222
-docker compose logs -f
-```
-The compose file already runs non-root, read-only rootfs, raised fd ulimit,
-`restart: unless-stopped`, and persists `./data` (SQLite + SSH host key).
-
-### systemd (no Docker)
-```bash
-sudo useradd --system --home-dir /opt/bbs --shell /usr/sbin/nologin bbs
-sudo mkdir -p /opt/bbs && sudo chown bbs /opt/bbs
-sudo -u bbs python3 -m venv /opt/bbs/.venv
-sudo -u bbs /opt/bbs/.venv/bin/pip install asyncssh
-# copy the pagerbbs/ package + config.toml into /opt/bbs
-```
-`/etc/systemd/system/bbs.service`:
 ```ini
 [Unit]
-Description=Pager BBS
-After=network-online.target
-Wants=network-online.target
+Description=P4G3RNET BBS
+After=network.target
+
 [Service]
+Type=simple
 User=bbs
-WorkingDirectory=/opt/bbs
-ExecStart=/opt/bbs/.venv/bin/python -m pagerbbs -c /opt/bbs/config.toml
-Restart=always
-RestartSec=3
-LimitNOFILE=1048576
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
+WorkingDirectory=/home/bbs/P4G3RNET
+ExecStart=/usr/bin/python3 -m pagerbbs
+Restart=on-failure
 PrivateTmp=true
-ReadWritePaths=/opt/bbs/data
+NoNewPrivileges=true
+
 [Install]
 WantedBy=multi-user.target
 ```
-```bash
-sudo systemctl enable --now bbs
-journalctl -u bbs -f
-```
-Ports 2323/2222 are >1024, so no capability is needed to bind them.
 
-## 4. Security ops
+Ensure the service account owns the configured data directory and host key path. If you install optional dependencies into a venv, use that Python executable. Run a single process for each database; presence, rate limits and maintenance are process-local.
 
-- Keep the **host** sshd on 22, key-only (`PasswordAuthentication no`); the BBS
-  listens on its own 2222/2323 as the `bbs` user.
-- **fail2ban** protects host sshd out of the box (`apt install fail2ban`; set
-  `ignoreip` to your IP). The BBS does its own per-IP + auth rate limiting
-  (config `[security]`).
-- `unattended-upgrades` for automatic security patches.
-- Firewall: allow only 22, 2323, 2222 inbound.
+## Docker
 
-## 5. Scaling
+Create config.toml before running Docker Compose. It is mounted read-only. Data and the host key persist in the named bbs_data volume. Default host publishing is loopback only; set BBS_BIND_IP to the host's private LAN IPv4 in an untracked .env file or environment to enable LAN access after bootstrapping locally. Container-internal bind addresses are overridden by Compose. Use docker compose logs bbs to diagnose startup.
 
-Start on SQLite/WAL (default) — perfect for one host, even multi-process.
+## Backups and upgrades
 
-1. **One process**: thousands of idle telnet sessions on the 2-OCPU VM.
-2. **One process per core** with `SO_REUSEPORT` (transports already pass
-   `reuse_port=True`): run two copies under a systemd template; the kernel load
-   -balances accepts. Optional `uvloop` for more headroom.
-3. **Multiple VMs** behind an **L4/TCP** load balancer (HAProxy/nginx stream /
-   OCI NLB) + **PostgreSQL** (move when you cross one host, or hit write
-   contention) + Redis/PG `LISTEN/NOTIFY` for cross-process presence/chat. All
-   SQL is behind `db.py`, so the Postgres swap is localized.
+Stop the service before backing up SQLite. Copy the entire data directory, any WAL/SHM files, config.toml and SSH host key to private backup storage. For Docker, use your host's volume backup facility on bbs_data while stopped and separately back up config.toml. Restore with the same ownership/layout. Never commit these files to Git.
 
-## 6. Backups
+Before upgrading, back up, git pull, and restart (or rebuild Docker). Do not remove the named volume. Verify login from your desktop and Pager after each upgrade.
 
-The whole world is one SQLite file: `data/pagerbbs.db` (+ `-wal`/`-shm`).
-`sqlite3 data/pagerbbs.db ".backup data/backup.db"` (safe while running), or just
-copy the file during a quiet window. Keep the `ssh_host_key` too so clients don't
-see a changed host key.
+No public hosting or cloud infrastructure has been provisioned.
